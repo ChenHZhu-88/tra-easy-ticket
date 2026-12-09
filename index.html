@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>鐵路輕鬆購票</title>
+<meta name="claude:search" content="A friendly train ticket booking page for Taiwan's railway, a prototype alternative to station ticket kiosks, built on real open data: all stations on every line, and daily timetables for two weeks in December 2026. Pick stations on a zoomable Taiwan map coloured by region or from the line-by-line station list, compare real trains and one-transfer trips, see every stop a train makes, then pay in a simulated checkout. Chinese, English, Japanese and Korean, plus an AI assistant chat.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: cheerful, plain-spoken, big targets — for kids, grandparents and visitors alike.
+   IDEA: the classic cardboard train ticket, punched and stamped, floating beside the island.
+   PICTURE: Taiwan in a teal sea, four sunny regions, every real station and line drawn; tap to book.
+   COLOUR and TYPE: sea teal dominant, sun yellow support, tomato-red accent; Noto Sans TC + Nunito numerals.
+   LAYOUT: language bar; map left, ticket right; results; all lines & stations; AI helper floats. */
+:root{color-scheme:light dark;--bg:light-dark(#fffaf0,#0f171c);--ink:light-dark(#14213d,#f4f1e8);--mute:light-dark(#5a6474,#a5b0b8);--sea:light-dark(#11b3ac,#0c4c52);--sea2:light-dark(#0a8b86,#083a3f);--card:light-dark(#fff,#17232a);--line:light-dark(#eadfc8,#2d3d47);--sun:#ffc634;--hot:#ff5a36;--hotink:light-dark(#d63a17,#ff8a6b);--soft:light-dark(#fff3e8,#2a2420)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC","Noto Sans KR","Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+html.big body{font-size:19px}
+.num{font-family:Nunito,"Noto Sans TC",sans-serif;font-variant-numeric:tabular-nums}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer}:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+h1,h2,h3{margin:0;line-height:1.1;text-wrap:balance}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;padding:12px max(4vw,16px);background:var(--card);border-bottom:2px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;margin-inline-end:auto}
+.brand b{font-size:20px;font-weight:900}.brand small{display:block;font-size:13px;color:var(--mute);font-weight:500}
+.langs{display:flex;gap:6px;background:var(--soft);padding:5px;border-radius:999px;flex-wrap:wrap}
+.langs button{border:0;background:none;min-height:44px;padding:0 16px;border-radius:999px;font-weight:700;font-size:15px}
+.langs button[aria-pressed=true]{background:var(--hot);color:#fff;box-shadow:0 3px 0 #b8331a}
+.lang-ic{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mute);font-weight:700}
+.bigbtn{border:2px solid var(--line);background:none;min-height:44px;padding:0 14px;border-radius:999px;font-weight:700}
+.bigbtn[aria-pressed=true]{border-color:var(--ink)}
+</style>
+<header class="top">
+  <div class="brand">
+    <svg width="46" height="46" viewBox="0 0 46 46" aria-hidden="true"><circle cx="23" cy="23" r="23" fill="#ff5a36"/><rect x="11" y="9" width="24" height="23" rx="7" fill="#fff"/><rect x="14" y="13" width="18" height="8" rx="2" fill="#11b3ac"/><circle cx="17" cy="26" r="2.2" fill="#14213d"/><circle cx="29" cy="26" r="2.2" fill="#14213d"/><path d="M15 32l-4 6M31 32l4 6" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>
+    <div><b data-t="brand">鐵路輕鬆購票</b><small data-t="tag">點一點地圖，車票就到手</small></div>
+  </div>
+  <div class="lang-ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2c3 3 3 17 0 20M12 2c-3 3-3 17 0 20"/></svg><span data-t="langLbl">語言</span></div>
+  <nav class="langs" id="langs" aria-label="Language"><button data-l="zh" aria-pressed="true">中文</button><button data-l="en" aria-pressed="false">English</button><button data-l="ja" aria-pressed="false">日本語</button><button data-l="ko" aria-pressed="false">한국어</button></nav>
+  <button class="bigbtn" id="bigBtn" aria-pressed="false" data-t="bigText">大字</button>
+</header>
+
+<style>
+.steps{display:flex;gap:6px;padding:14px max(4vw,16px);overflow-x:auto;margin:0}
+.steps li{list-style:none;display:flex;align-items:center;gap:8px;padding:6px 14px 6px 6px;border-radius:999px;background:var(--soft);font-weight:700;font-size:14px;white-space:nowrap;color:var(--mute)}
+.steps li i{font-style:normal;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--card);border:2px solid var(--line)}
+.steps li.on{background:var(--sun);color:#14213d}.steps li.on i{border-color:#14213d}
+.steps li.ok{color:var(--ink)}.steps li.ok i{background:var(--sea);color:#fff;border-color:var(--sea)}
+</style>
+<ol class="steps" id="steps"></ol>
+
+<style>
+.hero{background:var(--sea);background-image:radial-gradient(circle at 20% 30%,rgba(255,255,255,.18) 0 2px,transparent 3px);background-size:38px 38px;padding:clamp(16px,3vw,40px) max(4vw,16px) 56px}
+.wrap{max-width:1240px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(16px,3vw,36px);align-items:start}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}}
+.mapbox{position:relative;color:#fff}
+.regions{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.regions button{border:2px solid rgba(255,255,255,.6);background:rgba(255,255,255,.08);color:#fff;min-height:44px;padding:0 16px;border-radius:999px;font-weight:700}
+.regions button[aria-pressed=true]{background:#fff;color:var(--sea2);border-color:#fff}
+.regions button i{display:inline-block;width:14px;height:14px;border-radius:50%;margin-inline-end:8px;vertical-align:-1px;border:2px solid #fff}
+.mapwrap{position:relative;border-radius:20px;overflow:hidden;background:rgba(0,0,0,.08)}
+#map{width:100%;height:min(76vh,680px);display:block;touch-action:none;cursor:grab;user-select:none}
+#map.drag{cursor:grabbing}
+#map .st{cursor:pointer}
+#map .lbl{paint-order:stroke;stroke:#fff;stroke-linejoin:round;fill:#14213d;font-weight:700;pointer-events:none}
+#map .rg{transition:opacity .2s}
+.route{stroke-dasharray:6 5;animation:run 1s linear infinite}@keyframes run{to{stroke-dashoffset:-11}}
+.pulse{animation:pl 1.6s ease-out infinite;transform-box:fill-box;transform-origin:center}@keyframes pl{from{opacity:.7;transform:scale(1)}to{opacity:0;transform:scale(3)}}
+.zoom{position:absolute;right:10px;top:10px;display:grid;gap:6px}
+.zoom button{width:44px;height:44px;border-radius:12px;border:0;background:#fff;color:#14213d;font-size:22px;font-weight:900;box-shadow:0 3px 0 rgba(0,0,0,.2)}
+.legend{position:absolute;left:10px;bottom:10px;display:flex;gap:10px;flex-wrap:wrap;font-size:13px;font-weight:700;background:rgba(0,0,0,.3);padding:6px 12px;border-radius:12px}
+.legend span{display:flex;align-items:center;gap:6px}.legend i{width:12px;height:12px;border-radius:50%;display:inline-block;border:2px solid #fff}
+.mapwrap.small #map{height:min(36vh,300px)}
+#map .rg{cursor:pointer}#map .rlab{pointer-events:none;font-weight:900;fill:#14213d;paint-order:stroke;stroke:rgba(255,255,255,.85);stroke-linejoin:round}
+.picker{background:var(--card);color:var(--ink);border-radius:20px;margin-top:12px;padding:16px;box-shadow:0 8px 0 var(--sea2)}
+.pk-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.pk-h h3{font-size:22px;font-weight:900;flex:1}
+.back{min-height:44px;padding:0 16px;border-radius:999px;border:0;background:var(--ink);color:var(--card);font-weight:900}
+.ctabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px}
+.ctabs button{flex:none;min-height:44px;padding:0 14px;border-radius:999px;border:2px solid var(--line);background:var(--card);font-weight:700;white-space:nowrap}
+.ctabs button[aria-pressed=true]{background:var(--sun);border-color:var(--sun);color:#14213d}
+.ctabs small{font-weight:500;margin-inline-start:4px;opacity:.75}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(140px,40vw),1fr));gap:12px;margin-top:10px;max-height:min(70vh,760px);overflow:auto;padding:2px}
+.card{border:3px solid var(--line);background:var(--card);border-radius:16px;padding:0;overflow:hidden;text-align:start;display:flex;flex-direction:column}
+.card:hover{border-color:var(--sea)}.card.sel{border-color:var(--hot)}
+.card .pic{aspect-ratio:16/10;display:block;background:var(--soft)}.card .pic img{width:100%;height:100%;object-fit:cover;display:block}
+.card .cr{display:block;font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:4px;opacity:.85}
+.slot{position:relative;padding-inline-end:76px}.slot .sth{position:absolute;right:10px;top:50%;transform:translateY(-50%);width:60px;height:60px;border-radius:14px;object-fit:cover;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.15)}
+@media(max-width:520px){.slot{padding-inline-end:12px}.slot .sth{display:none}}
+.credits{margin-top:10px}.credits summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}.credits ol{columns:3 260px;font-size:13px;color:var(--mute);padding-inline-start:20px}.credits li{break-inside:avoid;margin-bottom:4px}.credits a{color:inherit}.card .pic svg{width:100%;height:100%;display:block}
+.card .tx{padding:8px 10px 10px;line-height:1.2}.card b{font-size:18px;font-weight:900;display:block}.card small{color:var(--mute);font-size:13px}
+.card .tag{display:inline-block;background:var(--hot);color:#fff;border-radius:999px;font-size:12px;font-weight:900;padding:1px 8px;margin-top:4px}
+.card.big{border-color:light-dark(#f3c9b8,#5a3b30)}
+.card[disabled]{opacity:.45;cursor:not-allowed}
+.artnote{font-size:13px;color:var(--mute);margin:10px 0 0}
+.hint{display:flex;gap:8px;align-items:center;font-size:14px;font-weight:500;margin:8px 0 0}
+</style>
+<main class="hero">
+ <div class="wrap">
+  <section class="mapbox" id="mapbox" aria-labelledby="mapH">
+    <h2 id="mapH" style="font-size:clamp(26px,3.4vw,40px);font-weight:900;margin:4px 0 12px"></h2>
+    <div class="regions" id="regions"></div>
+    <div class="mapwrap" id="mapwrap">
+      <svg id="map" role="img" aria-label="Taiwan railway map"></svg>
+      <div class="zoom"><button id="zin" aria-label="zoom in">+</button><button id="zout" aria-label="zoom out">−</button></div>
+      <div class="legend"><span><i style="background:#ff5a36"></i><b data-t="from">出發</b></span><span><i style="background:#ffc634"></i><b data-t="to">抵達</b></span></div>
+    </div>
+    <div class="picker" id="picker" hidden></div>
+    <p class="hint"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M9 11V5a2 2 0 0 1 4 0v6m0-2a2 2 0 0 1 4 0v3m-8-1a2 2 0 0 0-4 0v3c0 4 3 7 7 7h1c3 0 6-3 6-7v-3a2 2 0 0 0-4 0"/></svg><span id="hintTxt"></span></p>
+  </section>
+
+<style>
+.ticket{background:var(--card);border-radius:22px;box-shadow:0 10px 0 var(--sea2),0 24px 50px rgba(0,0,0,.18);position:relative;overflow:hidden}
+.thead{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 22px;background:var(--sun);color:#14213d;font-weight:900}
+.thead .num{font-size:14px;opacity:.85;text-align:end}
+.od{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px;padding:20px 22px 22px;border-bottom:3px dashed var(--line);position:relative}
+.od::before,.od::after{content:"";position:absolute;width:30px;height:30px;border-radius:50%;background:var(--sea);bottom:-16px}
+.od::before{left:-15px}.od::after{right:-15px}
+.slot{border:3px solid var(--line);background:none;border-radius:16px;padding:10px 14px;text-align:start;min-height:96px;display:flex;flex-direction:column;justify-content:center}
+.slot small{font-size:13px;font-weight:700;color:var(--mute)}
+.slot strong{font-size:clamp(22px,3vw,32px);font-weight:900;line-height:1.15;overflow-wrap:anywhere}
+.slot em{font-style:normal;font-size:13px;color:var(--mute)}
+.slot.active{border-color:var(--hot);background:var(--soft)}.slot.to.active{border-color:#e6a800}
+.slot .ph{color:var(--mute);font-weight:500;font-size:17px}
+.swap{width:48px;height:48px;border-radius:50%;border:0;background:var(--sea);color:#fff;display:grid;place-items:center}
+.body{padding:20px 22px 22px;display:grid;gap:18px}
+.lbl2{font-size:14px;font-weight:700;color:var(--mute);margin:0 0 8px}
+.search{position:relative}
+.search input{width:100%;min-height:52px;border:2px solid var(--line);border-radius:14px;padding:0 14px 0 46px;font-size:17px;background:var(--bg)}
+.search svg{position:absolute;left:14px;top:15px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.chip{border:2px solid var(--line);background:var(--card);min-height:44px;padding:0 14px;border-radius:999px;font-weight:700}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.chip small{font-weight:500;color:var(--mute);margin-inline-start:6px}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+@media(max-width:520px){.row2{grid-template-columns:minmax(0,1fr)}.od,.body{padding-inline:14px}}
+.field{min-height:48px;width:100%;border:2px solid var(--line);border-radius:12px;padding:0 12px;font-size:16px;background:var(--bg)}
+.pax{display:grid;gap:8px}
+.pr{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 6px 6px 12px;border:2px solid var(--line);border-radius:14px}
+.pr div{line-height:1.25}.pr small{display:block;font-size:13px;color:var(--mute)}
+.stp{display:flex;align-items:center;gap:6px}
+.stp button{width:44px;height:44px;border-radius:12px;border:0;background:var(--soft);font-size:22px;font-weight:900}
+.stp output{width:28px;text-align:center;font-size:20px;font-weight:900}
+.go{min-height:60px;border:0;border-radius:16px;background:var(--hot);color:#fff;font-size:20px;font-weight:900;box-shadow:0 5px 0 #b8331a;display:flex;align-items:center;justify-content:center;gap:10px;width:100%}
+.go:active{transform:translateY(3px);box-shadow:0 2px 0 #b8331a}
+.go:disabled{background:var(--line);color:var(--mute);box-shadow:none;cursor:wait}
+.sample{font-size:13px;color:var(--mute);margin:0}
+</style>
+  <section class="ticket" aria-labelledby="tkH">
+    <div class="thead"><span id="tkH" data-t="ticketHead">乘車券</span><span class="num" id="kmTag"></span></div>
+    <div class="od">
+      <button class="slot" id="slotFrom"><small data-t="from">出發</small><strong id="fromName"></strong><em id="fromSub"></em></button>
+      <button class="swap" id="swap" aria-label="swap"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M4 8h14l-4-4M20 16H6l4 4"/></svg></button>
+      <button class="slot to" id="slotTo"><small data-t="to">抵達</small><strong id="toName"></strong><em id="toSub"></em></button>
+    </div>
+    <div class="body">
+      <div>
+        <div class="search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+        <input id="q" type="search" autocomplete="off" data-tp="searchPh" placeholder="搜尋車站：台北、Taipei…"></div>
+        <div class="chips" id="sugg"></div>
+      </div>
+      <div class="row2">
+        <div><p class="lbl2" data-t="date">日期</p><div class="chips" id="dayChips" style="margin:0 0 8px"></div><input class="field num" type="date" id="date"></div>
+        <div><p class="lbl2" data-t="time">幾點以後出發</p><select class="field" id="time"></select>
+          <p class="lbl2" style="margin-top:12px" data-t="cls">車種</p><select class="field" id="cls"></select></div>
+      </div>
+      <div><p class="lbl2" data-t="pax">乘客</p><div class="pax" id="pax"></div></div>
+      <button class="go" id="find" disabled><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span id="findTxt">…</span></button>
+      <p class="sample" data-t="dataNote">時刻表：台鐵開放資料（2026/12/09–12/22）。票價依台鐵每公里費率計算，實際以售票為準。付款為模擬。</p>
+    </div>
+  </section>
+ </div>
+</main>
+
+<style>
+.res{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
+.res h2,.lines h2{font-size:clamp(24px,3vw,32px);font-weight:900;margin:40px 0 6px}
+.res .sub{color:var(--mute);margin:0 0 16px}
+.trains{display:grid;gap:12px}
+.tr{display:grid;grid-template-columns:150px minmax(0,1fr) auto;gap:10px 16px;align-items:center;background:var(--card);border:2px solid var(--line);border-radius:18px;padding:14px 18px}
+.tr:hover{border-color:var(--sea)}
+.badge{display:inline-block;padding:4px 10px;border-radius:999px;font-weight:900;font-size:14px;color:#fff;white-space:nowrap}
+.b-tse,.b-e3k,.b-trk,.b-pym,.b-spc{background:var(--hot)}.b-trk{background:#c43c2a}.b-pym{background:#d1452e}.b-cg{background:#3b6fd8}.b-fx{background:#6a5acd}.b-loc,.b-lex,.b-ord{background:var(--sea2)}.b-lex{background:#0f766e}
+.tno{display:block;font-size:13px;color:var(--mute);margin-top:4px}
+.times{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.times b{font-size:clamp(22px,3vw,30px);font-weight:900;white-space:nowrap}
+.times .ln{flex:1;min-width:30px;height:3px;background:repeating-linear-gradient(90deg,var(--line) 0 8px,transparent 8px 14px)}
+.times small{color:var(--mute);font-weight:700;white-space:nowrap;text-align:center;line-height:1.2}
+.price{text-align:end}.price b{font-size:24px;font-weight:900;white-space:nowrap;color:var(--hotink)}.price small{display:block;color:var(--mute);font-size:13px}
+.acts{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;border-top:2px dashed var(--line);padding-top:10px}
+.acts button{min-height:44px;padding:0 16px;border-radius:12px;font-weight:900;border:2px solid var(--line);background:var(--card)}
+.acts .buy{background:var(--hot);border-color:var(--hot);color:#fff}
+.xfer{font-size:14px;font-weight:700;color:var(--mute);grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.xfer .pill{background:var(--soft);border-radius:999px;padding:2px 10px;color:var(--ink)}
+@media(max-width:640px){.tr{grid-template-columns:minmax(0,1fr) auto}.tr .times{grid-column:1/-1;order:3}.acts{order:4}}
+.empty{background:var(--card);border:2px dashed var(--line);border-radius:18px;padding:28px;text-align:center;color:var(--mute);font-weight:500}
+.more{margin:14px auto 0;display:block;min-height:48px;padding:0 24px;border-radius:14px;border:2px solid var(--line);background:var(--card);font-weight:900}
+</style>
+<section class="res" id="res" aria-live="polite"></section>
+
+<style>
+.lines{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 120px}
+.lines .sub{color:var(--mute);margin:0 0 14px}
+.ltabs{display:flex;gap:8px;overflow-x:auto;padding-bottom:8px;scroll-snap-type:x proximity}
+.ltabs button{flex:none;min-height:44px;padding:0 14px;border-radius:999px;border:2px solid var(--line);background:var(--card);font-weight:700;scroll-snap-align:start;white-space:nowrap}
+.ltabs button[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.ltabs button i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-inline-end:6px}
+.strip{margin-top:14px;background:var(--card);border:2px solid var(--line);border-radius:20px;padding:18px 18px 8px}
+.strip h3{font-size:22px;font-weight:900;margin-bottom:4px}
+.strip p{margin:0 0 12px;color:var(--mute)}
+.sts{columns:5 160px;column-gap:12px;list-style:none;padding:0;margin:0}
+.sts li{position:relative;padding-inline-start:26px;break-inside:avoid}
+.sts li::before{content:"";position:absolute;left:8px;top:0;bottom:0;width:4px;background:var(--lc,var(--sea))}
+.sts li::after{content:"";position:absolute;left:3px;top:17px;width:14px;height:14px;border-radius:50%;background:var(--card);border:3px solid var(--lc,var(--sea))}
+.sts li.big::after{width:18px;height:18px;left:1px;top:15px}
+.sts button{width:100%;min-height:48px;text-align:start;border:0;background:none;padding:4px 6px;border-radius:10px;line-height:1.2}
+.sts button:hover{background:var(--soft)}
+.sts b{display:block;font-weight:700}.sts small{color:var(--mute);font-size:13px}
+.sts .km{float:inline-end;font-size:13px;color:var(--mute)}
+.sts li.no button{opacity:.45;cursor:not-allowed}
+.src{font-size:13px;color:var(--mute);margin-top:18px}
+.src a{color:inherit}
+</style>
+<section class="lines" aria-labelledby="linesH">
+  <h2 id="linesH" data-t="linesTitle">全部路線與車站</h2>
+  <p class="sub" id="linesSub"></p>
+  <div class="ltabs" id="ltabs"></div>
+  <div class="strip" id="strip"></div>
+  <p class="src" id="srcNote"></p>
+  <details class="credits" id="credits" hidden><summary></summary><ol></ol></details>
+</section>
+
+<style>
+.sheet{position:fixed;inset:0;background:rgba(10,20,30,.55);display:none;align-items:center;justify-content:center;padding:16px;z-index:40}
+.sheet.open{display:flex}
+.panel{background:var(--card);border-radius:24px;width:min(580px,100%);max-height:calc(100vh - 32px);overflow:auto;box-shadow:0 30px 80px rgba(0,0,0,.35)}
+.ph2{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:18px 22px;border-bottom:2px solid var(--line);position:sticky;top:0;background:var(--card);z-index:1}
+.ph2 h3{font-size:22px;font-weight:900}
+.x{width:44px;height:44px;border:0;border-radius:12px;background:var(--soft);font-size:22px;flex:none}
+.pb{padding:18px 22px 24px;display:grid;gap:16px}
+.sum{display:grid;gap:6px;background:var(--soft);border-radius:16px;padding:14px 16px}
+.sum div{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.sum .tot{border-top:2px dashed var(--line);padding-top:8px;margin-top:4px;font-size:20px;font-weight:900}
+.pays{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.pay{border:3px solid var(--line);background:var(--card);border-radius:16px;padding:12px;min-height:84px;display:flex;flex-direction:column;align-items:flex-start;gap:6px;font-weight:700;text-align:start}
+.pay[aria-pressed=true]{border-color:var(--sea);background:light-dark(#e8fbf9,#103236)}
+.pay svg{color:var(--sea2)}
+.warn{font-size:13px;color:var(--mute);margin:0}
+.tl{list-style:none;margin:0;padding:0}
+.tl li{display:grid;grid-template-columns:62px 22px minmax(0,1fr) auto;gap:8px;align-items:center;min-height:38px;color:var(--mute)}
+.tl li .dt{position:relative;height:100%;min-height:38px}
+.tl li .dt::before{content:"";position:absolute;left:9px;top:0;bottom:0;width:4px;background:var(--line)}
+.tl li .dt::after{content:"";position:absolute;left:4px;top:calc(50% - 7px);width:14px;height:14px;border-radius:50%;background:var(--card);border:3px solid var(--line)}
+.tl li.in{color:var(--ink)}.tl li.in .dt::before{background:var(--hot)}.tl li.in .dt::after{border-color:var(--hot)}
+.tl li.end .dt::after{background:var(--hot);width:18px;height:18px;left:2px;top:calc(50% - 9px)}
+.tl li:first-child .dt::before{top:50%}.tl li:last-child .dt::before{bottom:50%}
+.tl li.end b{font-size:18px;font-weight:900}
+.tl .t{font-weight:900;text-align:end}.tl small{font-size:13px}
+.fac{display:flex;gap:8px;flex-wrap:wrap}.fac span{background:var(--soft);border-radius:999px;padding:4px 10px;font-size:13px;font-weight:700}
+.tk{border-radius:20px;overflow:hidden;border:3px solid var(--ink)}
+.tk .top2{background:var(--sun);color:#14213d;padding:12px 16px;display:flex;justify-content:space-between;font-weight:900}
+.tk .mid{display:grid;grid-template-columns:minmax(0,1fr) 130px;gap:14px;padding:16px;align-items:center}
+@media(max-width:420px){.tk .mid{grid-template-columns:minmax(0,1fr)}}
+.tk .big{font-size:26px;font-weight:900;line-height:1.15}
+.stamp{display:inline-block;border:3px solid var(--hotink);color:var(--hotink);border-radius:10px;padding:2px 10px;font-weight:900;transform:rotate(-6deg);margin-top:8px}
+.spin{width:54px;height:54px;border-radius:50%;border:6px solid var(--line);border-top-color:var(--hot);animation:sp .8s linear infinite;margin:20px auto}@keyframes sp{to{transform:rotate(360deg)}}
+</style>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetH"><div class="panel"><div class="ph2"><h3 id="sheetH"></h3><button class="x" id="closeSheet" aria-label="close">×</button></div><div class="pb" id="sheetBody"></div></div></div>
+
+<style>
+.fab{position:fixed;right:16px;bottom:18px;z-index:30;display:flex;align-items:center;gap:10px;border:0;background:var(--ink);color:var(--bg);min-height:60px;padding:0 22px 0 10px;border-radius:999px;font-weight:900;font-size:17px;box-shadow:0 10px 30px rgba(0,0,0,.3)}
+.face{width:44px;height:44px;border-radius:50%;background:var(--sun);display:grid;place-items:center;flex:none}
+.chat{position:fixed;right:16px;bottom:16px;width:min(400px,calc(100vw - 32px));height:min(620px,calc(100vh - 32px));background:var(--card);border-radius:24px;box-shadow:0 30px 80px rgba(0,0,0,.35);z-index:35;display:none;flex-direction:column;overflow:hidden;border:2px solid var(--line)}
+.chat.open{display:flex}
+@media(max-width:520px){.chat{right:0;bottom:0;width:100vw;height:100dvh;border-radius:0}}
+.ch{display:flex;align-items:center;gap:10px;padding:12px 14px;background:var(--sea);color:#fff}
+.ch b{font-size:18px;font-weight:900;flex:1}.ch small{display:block;font-size:13px;font-weight:500;opacity:.9}
+.ch .x{background:rgba(255,255,255,.2);color:#fff}
+.msgs{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:10px;background:var(--bg)}
+.m{max-width:85%;padding:10px 14px;border-radius:18px;white-space:pre-wrap;overflow-wrap:anywhere}
+.m.a{background:var(--card);border:2px solid var(--line);border-bottom-left-radius:6px;align-self:flex-start}
+.m.u{background:var(--hot);color:#fff;border-bottom-right-radius:6px;align-self:flex-end}
+.m.tool{font-size:13px;color:var(--mute);border:1px dashed var(--line);align-self:center}
+.qs{display:flex;gap:6px;overflow-x:auto;padding:8px 12px;border-top:2px solid var(--line)}
+.qs button{flex:none;border:2px solid var(--line);background:var(--card);border-radius:999px;min-height:40px;padding:0 12px;font-size:14px;font-weight:700}
+.cf{display:flex;gap:8px;padding:10px 12px 14px}
+.cf input{flex:1;min-height:48px;border:2px solid var(--line);border-radius:14px;padding:0 12px;font-size:16px;background:var(--bg)}
+.cf button{min-width:64px;border:0;border-radius:14px;background:var(--sea);color:#fff;font-weight:900}
+</style>
+<button class="fab" id="fab"><span class="face"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="11" fill="#fff"/><circle cx="10" cy="12" r="1.8" fill="#14213d"/><circle cx="18" cy="12" r="1.8" fill="#14213d"/><path d="M9 17q5 4 10 0" stroke="#14213d" stroke-width="2" fill="none" stroke-linecap="round"/></svg></span><span data-t="askAI">問 AI 小幫手</span></button>
+<aside class="chat" id="chat" aria-label="AI assistant">
+  <div class="ch"><span class="face" style="width:40px;height:40px"><svg width="26" height="26" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="11" fill="#fff"/><circle cx="10" cy="12" r="1.8" fill="#14213d"/><circle cx="18" cy="12" r="1.8" fill="#14213d"/><path d="M9 17q5 4 10 0" stroke="#14213d" stroke-width="2" fill="none" stroke-linecap="round"/></svg></span><b><span data-t="chatTitle">AI 購票小幫手</span><small><span data-t="chatSub">用任何語言問我，我也能幫你填好車票</span> · <span id="modeTag"></span></small></b><button class="x" id="gear" aria-label="settings" title="AI"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button><button class="x" id="closeChat" aria-label="close">×</button></div>
+  <div id="aiset" hidden style="padding:14px;border-bottom:2px solid var(--line);background:var(--soft)"></div>
+  <div class="msgs" id="msgs"></div>
+  <div class="qs" id="qs"></div>
+  <form class="cf" id="cf"><input id="ci" autocomplete="off" data-tp="chatPh" placeholder="例如：明天早上從台北到花蓮，兩個大人"><button data-t="send">送出</button></form>
+</aside>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const T={
+zh:{brand:'鐵路輕鬆購票',modeBasic:'基本模式',modeAI:'Claude AI 模式',keyTitle:'開啟 Claude AI 模式',keyHelp:'貼上你的 Claude API 金鑰，小幫手就能用 Claude 理解任何問法。沒有金鑰也能用基本模式：填車票、查班次、查停靠站。',keySave:'儲存',keyDel:'清除金鑰',keyNote:'金鑰只存在這台電腦的瀏覽器，不會上傳到 GitHub；使用時會向你的 API 帳戶計費。取得金鑰：',keyBad:'這把 API 金鑰無效，請按右上角齒輪重新設定。',fellBack:'（連不上 Claude，先用基本模式回答）',photoCred:'車站照片來源與授權（Wikimedia Commons）',askFromR:'出發站在哪一區？',ready:'選好了！按「查詢車次」',askToR:'要去哪一區？',pickIn:(r,w)=>`${r}・選${w}站`,back:'← 回全台',nSt:n=>`${n} 站`,bigSt:'大站',artNote:'車站照片來自 Wikimedia Commons，版權屬各攝影者並依標示授權使用；沒有照片的車站以插畫示意。',hintAll:'點一個色塊，就會列出那一區所有車站',hintReg:'點車站卡片或地圖上的站點；地圖可拖曳、放大',tag:'點一點地圖，車票就到手',langLbl:'語言',bigText:'大字',mapTitle:'想去哪裡？點地圖就好',mapHint:'先點出發站，再點抵達站；可拖曳、放大地圖',from:'出發',to:'抵達',ticketHead:'乘車券',pickFrom:'選擇出發站',pickTo:'選擇抵達站',searchPh:'搜尋車站：台北、Taipei、十分…',popular:'熱門',date:'日期',today:'今天',tomorrow:'明天',after:'後天',time:'幾點以後出發',anytime:'全天',cls:'車種',all:'全部車種',g_tse:'自強號（含太魯閣、普悠瑪、3000）',g_cg:'莒光號',g_local:'區間車、區間快、復興、普快',pax:'乘客',adult:'全票',adultN:'12–64 歲',child:'孩童票',childN:'6–11 歲・半價',senior:'敬老／愛心票',seniorN:'65 歲以上・身障・半價',find:'查詢車次',loading:'載入台鐵時刻表…',dataNote:'時刻表：台鐵開放資料（2026/12/09–12/22）。票價依台鐵每公里費率計算，實際以售票為準。付款為模擬。',steps:['選車站','日期與乘客','選車次','付款取票'],regions:['全台','北部','中部','南部','東部'],resSub:(n,d)=>`${d}・共 ${n} 個選項`,none:'這段時間沒有車可以到，試試其他時間或車種。',needSt:'請先選好出發站和抵達站',same:'出發和抵達不能是同一站',min:'分',hr:'小時',km:'公里',seats:'人',stops:n=>`停 ${n} 站`,direct:'直達',xfer1:'轉乘 1 次',xferAt:(s,w)=>`在 ${s} 轉車・等 ${w} 分`,viewStops:'看停靠站',choose:'選這班',showMore:'顯示更多',pay:'確認並付款',payWith:'付款方式',card:'信用卡',mobile:'行動支付',ecard:'悠遊卡／一卡通',store:'超商付款取票',confirm:'確認付款',total:'合計',simWarn:'示範用模擬付款，不會實際扣款。',paying:'付款處理中…',done:'購票完成！',order:'訂單編號',showQR:'進站時出示此 QR Code',again:'再買一張',askAI:'問 AI 小幫手',chatTitle:'AI 購票小幫手',chatSub:'用任何語言問我，我也能幫你填好車票',chatPh:'例如：明天早上從台北到花蓮，兩個大人',send:'送出',hello:'嗨！我是購票小幫手。告訴我你要去哪裡、幾個人，我幫你查真的班次；要知道某班車停哪些站也可以問我喔！',qs:['明天台北到花蓮，2 大 1 小','台北怎麼去十分？','自強號 408 停哪些站？','小孩要買票嗎？'],aiOff:'AI 小幫手要在 Claude 裡開啟此頁面才能使用。你仍然可以直接點地圖購票！',aiErr:'小幫手暫時忙不過來，請稍後再試。',demo:'示範票券',valid:'限當日當班次有效',setTrip:'已幫你填好車票',searched:'已查詢車次',trainNo:'車次',stopList:'停靠站',arr:'到',dep:'開',board:'上車',alight:'下車',fac:{b:'可攜自行車',c:'無障礙座位',d:'餐車',f:'哺集乳室'},linesTitle:'全部路線與車站',linesSub:(l,s)=>`台鐵 ${l} 條路線、${s} 個車站。點站名就能設為出發或抵達。`,noSvc:'目前無列車停靠',src:'資料來源：交通部 TDX 車站資料、台鐵開放資料平台每日時刻表（2026/12/09–12/22）。正式時刻與票價請以台鐵公告為準。',leg:'第 {n} 段',outRange:'時刻表只有 12/09–12/22 的資料。',km2:'營業里程',fare:'票價'},
+en:{brand:'Easy Rail Tickets',modeBasic:'Basic mode',modeAI:'Claude AI mode',keyTitle:'Turn on Claude AI mode',keyHelp:'Paste your Claude API key and the helper will understand any question. Without a key, basic mode still fills tickets, finds trains and lists stops.',keySave:'Save',keyDel:'Remove key',keyNote:'The key stays in this browser only and is never uploaded to GitHub; usage is billed to your API account. Get a key:',keyBad:'That API key was rejected. Tap the gear to set it again.',fellBack:'(Could not reach Claude, answering in basic mode)',photoCred:'Station photo credits and licences (Wikimedia Commons)',askFromR:'Which area are you leaving from?',ready:'All set! Tap “Find trains”',askToR:'Which area are you going to?',pickIn:(r,w)=>`${r} · choose ${w.toLowerCase()} station`,back:'← All Taiwan',nSt:n=>`${n} stations`,bigSt:'Major',artNote:'Station photos from Wikimedia Commons, © their photographers under the licences shown. Stations without a photo show an illustration.',hintAll:'Tap a coloured area to see all its stations',hintReg:'Tap a station card or a dot on the map; drag and zoom the map',tag:'Tap the map, get your ticket',langLbl:'Language',bigText:'Large text',mapTitle:'Where to? Just tap the map',mapHint:'Tap departure, then destination. Drag and zoom the map.',from:'From',to:'To',ticketHead:'Train ticket',pickFrom:'Choose departure',pickTo:'Choose destination',searchPh:'Search: Taipei, 台北, Shifen…',popular:'Popular',date:'Date',today:'Today',tomorrow:'Tomorrow',after:'Day after',time:'Leaving after',anytime:'Any time',cls:'Train type',all:'All trains',g_tse:'Tze-Chiang (incl. Taroko, Puyuma, 3000)',g_cg:'Chu-Kuang',g_local:'Local, Fu-Hsing, Ordinary',pax:'Passengers',adult:'Adult',adultN:'Age 12–64',child:'Child',childN:'Age 6–11 · half price',senior:'Senior / Disability',seniorN:'65+ or disability · half price',find:'Find trains',loading:'Loading timetable…',dataNote:'Timetable: TRA open data (9–22 Dec 2026). Fares use TRA per-km rates; final price at purchase. Payment is simulated.',steps:['Stations','Date & people','Pick a train','Pay'],regions:['All Taiwan','North','Central','South','East'],resSub:(n,d)=>`${d} · ${n} options`,none:'No trains get there in this window. Try another time or type.',needSt:'Choose both departure and destination first',same:'Departure and destination must differ',min:'min',hr:'h',km:'km',seats:'pax',stops:n=>`${n} stops`,direct:'Direct',xfer1:'1 change',xferAt:(s,w)=>`Change at ${s} · ${w} min wait`,viewStops:'See stops',choose:'Choose',showMore:'Show more',pay:'Review & pay',payWith:'Payment method',card:'Credit card',mobile:'Mobile pay',ecard:'EasyCard / iPASS',store:'Pay at convenience store',confirm:'Pay now',total:'Total',simWarn:'Simulated payment for this demo. No money is charged.',paying:'Processing payment…',done:'Ticket booked!',order:'Order no.',showQR:'Show this QR code at the gate',again:'Book another',askAI:'Ask AI helper',chatTitle:'AI ticket helper',chatSub:'Ask in any language — I can fill in your ticket',chatPh:'e.g. Tomorrow morning Taipei to Hualien, 2 adults',send:'Send',hello:"Hi! I'm your ticket helper. Tell me where you're going and how many people and I'll look up real trains. I can also tell you every stop a train makes!",qs:['Taipei to Hualien tomorrow, 2 adults 1 child','How do I get to Shifen?','Where does train 408 stop?','Do kids need tickets?'],aiOff:'The AI helper works when this page is opened in Claude. You can still book by tapping the map!',aiErr:'The helper is busy right now. Please try again shortly.',demo:'SAMPLE TICKET',valid:'Valid for this train only',setTrip:'Ticket filled in',searched:'Searched trains',trainNo:'Train',stopList:'Stops',arr:'arr',dep:'dep',board:'Board',alight:'Get off',fac:{b:'Bikes allowed',c:'Accessible seats',d:'Dining car',f:'Nursing room'},linesTitle:'All lines and stations',linesSub:(l,s)=>`${l} TRA lines, ${s} stations. Tap a station to set it as departure or destination.`,noSvc:'No trains stop here now',src:'Sources: MOTC TDX station data; TRA open data daily timetables (9–22 Dec 2026). Check TRA for official times and fares.',leg:'Leg {n}',outRange:'Timetable covers 9–22 Dec only.',km2:'Distance',fare:'Fare'},
+ja:{brand:'かんたん鉄道きっぷ',modeBasic:'基本モード',modeAI:'Claude AI モード',keyTitle:'Claude AI モードをオンにする',keyHelp:'Claude API キーを貼り付けると、どんな聞き方でも理解できます。キーがなくても基本モードで入力・検索・停車駅表示ができます。',keySave:'保存',keyDel:'キーを削除',keyNote:'キーはこのブラウザにだけ保存され、GitHub にはアップロードされません。利用料は API アカウントに請求されます。キーの取得：',keyBad:'API キーが無効です。歯車ボタンから設定し直してください。',fellBack:'（Claude に接続できないため基本モードで回答）',photoCred:'駅写真の出典とライセンス（Wikimedia Commons）',askFromR:'出発駅はどの地域？',ready:'選択完了！「列車を検索」へ',askToR:'行き先はどの地域？',pickIn:(r,w)=>`${r}・${w}駅を選ぶ`,back:'← 台湾全域',nSt:n=>`${n} 駅`,bigSt:'主要駅',artNote:'駅の写真は Wikimedia Commons より。著作権は各撮影者に帰属し、表示のライセンスで使用しています。写真のない駅はイラストです。',hintAll:'色の地域をタップすると、その地域の全駅が表示されます',hintReg:'駅カードか地図の駅をタップ。地図はドラッグ・拡大できます',tag:'地図をタップしてきっぷを購入',langLbl:'言語',bigText:'大きな文字',mapTitle:'どこへ行く？地図をタップ',mapHint:'出発駅→到着駅の順にタップ。地図はドラッグ・拡大できます',from:'出発',to:'到着',ticketHead:'乗車券',pickFrom:'出発駅を選択',pickTo:'到着駅を選択',searchPh:'駅を検索：台北、Taipei、十分…',popular:'人気',date:'日付',today:'今日',tomorrow:'明日',after:'明後日',time:'出発時刻（以降）',anytime:'終日',cls:'列車種別',all:'すべて',g_tse:'自強号（タロコ・プユマ・3000含む）',g_cg:'莒光号',g_local:'区間車・区間快・復興・普快',pax:'乗客',adult:'大人',adultN:'12〜64歳',child:'子ども',childN:'6〜11歳・半額',senior:'シニア／障がい者',seniorN:'65歳以上・障がい者・半額',find:'列車を検索',loading:'時刻表を読み込み中…',dataNote:'時刻表：台鉄オープンデータ（2026/12/09〜12/22）。運賃は台鉄のキロ当たり運賃で計算。決済は模擬です。',steps:['駅を選ぶ','日付と人数','列車を選ぶ','お支払い'],regions:['台湾全域','北部','中部','南部','東部'],resSub:(n,d)=>`${d}・${n} 件`,none:'この時間帯に行ける列車はありません。',needSt:'出発駅と到着駅を選んでください',same:'出発駅と到着駅が同じです',min:'分',hr:'時間',km:'km',seats:'名',stops:n=>`${n} 駅停車`,direct:'直通',xfer1:'乗換1回',xferAt:(s,w)=>`${s}で乗換・待ち${w}分`,viewStops:'停車駅',choose:'この列車',showMore:'もっと見る',pay:'確認して支払う',payWith:'支払い方法',card:'クレジットカード',mobile:'モバイル決済',ecard:'悠遊カード／iPASS',store:'コンビニ払い',confirm:'支払う',total:'合計',simWarn:'デモ用の模擬決済です。実際には請求されません。',paying:'決済処理中…',done:'購入完了！',order:'注文番号',showQR:'改札でこのQRコードを提示',again:'もう一枚買う',askAI:'AIに質問',chatTitle:'AIきっぷアシスタント',chatSub:'何語でもOK。きっぷの入力もお手伝い',chatPh:'例：明日の朝、台北から花蓮、大人2名',send:'送信',hello:'こんにちは！行き先と人数を教えてくれれば、実際の列車を調べます。停車駅も聞いてください！',qs:['明日 台北→花蓮 大人2 子ども1','十分への行き方は？','408列車の停車駅は？','子どものきっぷは？'],aiOff:'AIアシスタントはClaudeでこのページを開くと使えます。地図からも購入できます！',aiErr:'混み合っています。少し後でお試しください。',demo:'サンプル券',valid:'当日・当該列車のみ有効',setTrip:'きっぷを入力しました',searched:'列車を検索しました',trainNo:'列車番号',stopList:'停車駅',arr:'着',dep:'発',board:'乗車',alight:'下車',fac:{b:'自転車持込可',c:'バリアフリー席',d:'食堂車',f:'授乳室'},linesTitle:'全路線と駅',linesSub:(l,s)=>`台鉄 ${l} 路線・${s} 駅。駅名をタップして出発・到着に設定できます。`,noSvc:'現在停車する列車なし',src:'出典：交通部TDX駅データ、台鉄オープンデータ日別時刻表（2026/12/09〜12/22）。正式な時刻・運賃は台鉄でご確認ください。',leg:'{n} 本目',outRange:'時刻表は12/09〜12/22のみです。',km2:'営業キロ',fare:'運賃'},
+ko:{brand:'간편 철도 승차권',modeBasic:'기본 모드',modeAI:'Claude AI 모드',keyTitle:'Claude AI 모드 켜기',keyHelp:'Claude API 키를 붙여 넣으면 어떤 질문도 이해해요. 키가 없어도 기본 모드로 승차권 입력·열차 조회·정차역 확인이 돼요.',keySave:'저장',keyDel:'키 삭제',keyNote:'키는 이 브라우저에만 저장되고 GitHub에 올라가지 않아요. 사용 요금은 API 계정에 청구돼요. 키 받기:',keyBad:'API 키가 거부되었어요. 톱니바퀴를 눌러 다시 설정하세요.',fellBack:'(Claude에 연결할 수 없어 기본 모드로 답해요)',photoCred:'역 사진 출처와 라이선스 (Wikimedia Commons)',askFromR:'출발역은 어느 지역인가요?',ready:'선택 완료! “열차 조회”를 누르세요',askToR:'어느 지역으로 가세요?',pickIn:(r,w)=>`${r} · ${w}역 선택`,back:'← 대만 전체',nSt:n=>`${n}개 역`,bigSt:'주요역',artNote:'역 사진은 Wikimedia Commons에서 가져왔으며 저작권은 각 촬영자에게 있고 표시된 라이선스로 사용합니다. 사진이 없는 역은 일러스트입니다.',hintAll:'색깔 지역을 누르면 그 지역의 모든 역이 나와요',hintReg:'역 카드나 지도의 역을 누르세요. 지도는 끌고 확대할 수 있어요',tag:'지도를 누르면 승차권 완성',langLbl:'언어',bigText:'큰 글씨',mapTitle:'어디로 갈까요? 지도를 누르세요',mapHint:'출발역 → 도착역 순서로 누르세요. 지도는 끌고 확대할 수 있어요',from:'출발',to:'도착',ticketHead:'승차권',pickFrom:'출발역 선택',pickTo:'도착역 선택',searchPh:'역 검색: 타이베이, Taipei, 스펀…',popular:'인기',date:'날짜',today:'오늘',tomorrow:'내일',after:'모레',time:'출발 시각 (이후)',anytime:'하루 종일',cls:'열차 종류',all:'전체',g_tse:'쯔창호 (타이루거·푸유마·3000 포함)',g_cg:'쥐광호',g_local:'구간차·구간쾌속·푸싱·보통',pax:'승객',adult:'어른',adultN:'12–64세',child:'어린이',childN:'6–11세 · 반값',senior:'경로 / 장애인',seniorN:'65세 이상 · 장애인 · 반값',find:'열차 조회',loading:'시간표 불러오는 중…',dataNote:'시간표: 대만철도 공개 데이터(2026/12/09–12/22). 요금은 km당 요율로 계산하며 결제는 모의입니다.',steps:['역 선택','날짜·인원','열차 선택','결제'],regions:['대만 전체','북부','중부','남부','동부'],resSub:(n,d)=>`${d} · ${n}개`,none:'이 시간대에는 갈 수 있는 열차가 없습니다.',needSt:'출발역과 도착역을 먼저 선택하세요',same:'출발역과 도착역이 같습니다',min:'분',hr:'시간',km:'km',seats:'명',stops:n=>`${n}개 역 정차`,direct:'직통',xfer1:'환승 1회',xferAt:(s,w)=>`${s}에서 환승 · ${w}분 대기`,viewStops:'정차역 보기',choose:'선택',showMore:'더 보기',pay:'확인 후 결제',payWith:'결제 수단',card:'신용카드',mobile:'모바일 결제',ecard:'이지카드 / iPASS',store:'편의점 결제',confirm:'결제하기',total:'합계',simWarn:'시연용 모의 결제이며 실제로 청구되지 않습니다.',paying:'결제 처리 중…',done:'예매 완료!',order:'주문 번호',showQR:'개찰구에서 QR 코드를 보여주세요',again:'한 장 더 사기',askAI:'AI 도우미',chatTitle:'AI 승차권 도우미',chatSub:'어떤 언어로든 물어보세요. 승차권도 채워 드려요',chatPh:'예: 내일 아침 타이베이에서 화롄, 어른 2명',send:'보내기',hello:'안녕하세요! 목적지와 인원을 알려 주시면 실제 열차를 찾아 드려요. 열차 정차역도 물어보세요!',qs:['내일 타이베이→화롄 어른2 어린이1','스펀은 어떻게 가요?','408 열차 정차역은?','어린이 표가 필요한가요?'],aiOff:'AI 도우미는 Claude에서 이 페이지를 열면 사용할 수 있어요. 지도로도 바로 예매할 수 있어요!',aiErr:'도우미가 바쁩니다. 잠시 후 다시 시도하세요.',demo:'예시 승차권',valid:'당일 해당 열차만 유효',setTrip:'승차권을 채웠어요',searched:'열차를 조회했어요',trainNo:'열차 번호',stopList:'정차역',arr:'도착',dep:'출발',board:'승차',alight:'하차',fac:{b:'자전거 휴대',c:'휠체어석',d:'식당차',f:'수유실'},linesTitle:'전체 노선과 역',linesSub:(l,s)=>`대만철도 ${l}개 노선, ${s}개 역. 역 이름을 눌러 출발·도착으로 설정하세요.`,noSvc:'현재 정차 열차 없음',src:'출처: 교통부 TDX 역 데이터, 대만철도 공개 데이터 일별 시간표(2026/12/09–12/22). 정확한 시간·요금은 대만철도에서 확인하세요.',leg:'{n}구간',outRange:'시간표는 12/09–12/22만 있습니다.',km2:'영업거리',fare:'요금'}
+};
+const CN={zh:{tse:'自強號',e3k:'自強號(3000)',trk:'太魯閣號',pym:'普悠瑪號',cg:'莒光號',fx:'復興號',loc:'區間車',lex:'區間快車',ord:'普快車',spc:'專開列車'},en:{tse:'Tze-Chiang',e3k:'Tze-Chiang 3000',trk:'Taroko',pym:'Puyuma',cg:'Chu-Kuang',fx:'Fu-Hsing',loc:'Local',lex:'Fast Local',ord:'Ordinary',spc:'Special'},ja:{tse:'自強号',e3k:'自強号(3000)',trk:'タロコ号',pym:'プユマ号',cg:'莒光号',fx:'復興号',loc:'区間車',lex:'区間快車',ord:'普快車',spc:'臨時列車'},ko:{tse:'쯔창호',e3k:'쯔창호(3000)',trk:'타이루거호',pym:'푸유마호',cg:'쥐광호',fx:'푸싱호',loc:'구간차',lex:'구간쾌속',ord:'보통차',spc:'임시열차'}};
+const RATE={tse:2.27,e3k:2.27,trk:2.27,pym:2.27,spc:2.27,cg:1.75,fx:1.46,loc:1.46,lex:1.46,ord:1.06};
+const GRP={tse:'tse',e3k:'tse',trk:'tse',pym:'tse',spc:'tse',cg:'cg',fx:'local',loc:'local',lex:'local',ord:'local'};
+const LC=['#ff5a36','#e6a800','#11b3ac','#d6336c','#7c5cff','#2f9e44','#1c7ed6','#f08c00','#0ca678','#e64980','#5c7cfa','#94d82d','#fd7e14','#868e96'];
+const CTY={'基隆市':['Keelung','基隆市','지룽시'],'臺北市':['Taipei City','台北市','타이베이시'],'新北市':['New Taipei','新北市','신베이시'],'桃園市':['Taoyuan','桃園市','타오위안시'],'新竹縣':['Hsinchu County','新竹県','신주현'],'新竹市':['Hsinchu City','新竹市','신주시'],'苗栗縣':['Miaoli','苗栗県','먀오리현'],'臺中市':['Taichung','台中市','타이중시'],'彰化縣':['Changhua','彰化県','장화현'],'南投縣':['Nantou','南投県','난터우현'],'雲林縣':['Yunlin','雲林県','윈린현'],'嘉義縣':['Chiayi County','嘉義県','자이현'],'嘉義市':['Chiayi City','嘉義市','자이시'],'臺南市':['Tainan','台南市','타이난시'],'高雄市':['Kaohsiung','高雄市','가오슝시'],'屏東縣':['Pingtung','屏東県','핑둥현'],'宜蘭縣':['Yilan','宜蘭県','이란현'],'花蓮縣':['Hualien','花蓮県','화롄현'],'臺東縣':['Taitung','台東県','타이둥현']};
+const cty=c=>S.lang==='zh'?c:(CTY[c]||[c,c,c])[{en:0,ja:1,ko:2}[S.lang]];
+const RK=[null,'n','c','s','e'];let STL={};
+const LN={zh:'Traditional Chinese (Taiwan)',en:'English',ja:'Japanese',ko:'Korean'};
+
+let PH={},ST=[],byId={},LINES=[],COAST=[],ADJ={},TT=null,DAYS=[];
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const addDays=n=>{const d=new Date();d.setDate(d.getDate()+n);return ymd(d)};
+const S={view:0,county:null,lang:'zh',from:null,to:null,active:'from',date:addDays(0),time:-1,cls:'all',pax:{adult:1,child:0,senior:0},region:0,vb:[0,0,236,414],res:null,shown:12,pick:null,payM:'card',line:0,hl:null};
+try{const l=localStorage.getItem('rail-lang');if(T[l])S.lang=l}catch(e){}
+const t=k=>T[S.lang][k];
+const nm=s=>!s?'':S.lang==='en'?s.en:S.lang==='ko'?s.ko:S.lang==='ja'?s.ja:s.zh;
+const sub=s=>!s?'':S.lang==='en'?s.zh:s.en;
+const cname=c=>CN[S.lang][c]||c;
+
+/* ---------- map ---------- */
+const P=(lat,lon)=>[(lon-119.9)*100,(25.45-lat)*110];
+const RC=[null,'#ffcf6e','#9fe29a','#ffab96','#8fcdfb'];
+const RPOLY=[null,[[25.6,119.8],[25.6,122.3],[24.99,122.3],[24.99,121.85],[24.9,121.6],[24.5,121.35],[24.7,119.8]],[[24.7,119.8],[24.5,121.35],[23.7,121.1],[23.55,119.8]],[[23.55,119.8],[23.7,121.1],[23.0,120.95],[22.45,120.78],[21.7,120.9],[21.7,119.8]],[[24.99,122.3],[24.99,121.85],[24.9,121.6],[24.5,121.35],[23.7,121.1],[23.0,120.95],[22.45,120.78],[21.7,120.9],[21.7,122.3]]];
+const REG=[[2,-2,226,410],[95,0,135,95],[50,70,120,170],[15,180,110,180],[105,40,125,300]];
+const svg=$('#map');
+const kpx=()=>S.vb[2]/Math.max(200,svg.clientWidth);
+function drawMap(){
+ if(!ST.length)return;
+ const vb=S.vb;svg.setAttribute('viewBox',vb.join(' '));const k=kpx();
+ const pts=COAST.map(([lo,la])=>P(la,lo).map(v=>v.toFixed(1)).join(',')).join(' ');
+ const lines=LINES.map((l,i)=>`<polyline opacity="${S.view===0?.45:1}" points="${l.s.map(id=>P(byId[id].lat,byId[id].lon).join(',')).join(' ')}" fill="none" stroke="#14213d" stroke-opacity=".55" stroke-width="${(i<9?2.6:1.8)*k}" stroke-linejoin="round" stroke-linecap="round"/>`).join('');
+ let rt='';if(S.hl&&S.hl.length>1){const p=S.hl.map(id=>P(byId[id].lat,byId[id].lon).join(',')).join(' ');rt=`<polyline points="${p}" fill="none" stroke="#ff5a36" stroke-width="${6*k}" stroke-linejoin="round" stroke-linecap="round" opacity=".3"/><polyline class="route" points="${p}" fill="none" stroke="#ff5a36" stroke-width="${3.6*k}" stroke-linejoin="round" stroke-linecap="round"/>`}
+ const lvl=k<.075?9:k<.13?4:k<.24?3:k<.5?2:1;
+ const fs=12.5*k,r=(k>.4?3.2:4.2)*k;let dots='',lbls='';
+ for(const s of ST){const [x,y]=P(s.lat,s.lon);if(S.view===0&&s.id!==S.from&&s.id!==S.to)continue;if(x<vb[0]-20||x>vb[0]+vb[2]+20||y<vb[1]-20||y>vb[1]+vb[3]+20)continue;
+  const isF=s.id===S.from,isT=s.id===S.to,big=s.cl<=1,fill=isF?'#ff5a36':isT?'#ffc634':s.ns?'#c8c8c8':'#fff';const rr=isF||isT?r*1.7:big?r*1.25:r*.9;
+  dots+=`<g class="st" data-id="${s.id}" tabindex="${big?0:-1}" role="button" aria-label="${esc(nm(s))}">${isF||isT?`<circle class="pulse" cx="${x}" cy="${y}" r="${rr}" fill="${fill}"/>`:''}<circle cx="${x}" cy="${y}" r="${Math.max(rr*2.2,9*k)}" fill="transparent"/><circle cx="${x}" cy="${y}" r="${rr}" fill="${fill}" stroke="#14213d" stroke-width="${1.6*k}"/></g>`;
+  if(isF||isT||s.cl<lvl){const west=s.lon<121.0;const f=isF||isT?fs*1.25:big?fs*1.08:fs*.92;lbls+=`<text class="lbl" x="${west?x-rr-4*k:x+rr+4*k}" y="${y+f*.35}" text-anchor="${west?'end':'start'}" font-size="${f}" stroke-width="${3.2*k}">${esc(nm(s))}</text>`}}
+ svg.innerHTML=`<defs><radialGradient id="mt" cx="50%" cy="45%" r="55%"><stop offset="0" stop-color="#2f7d4f" stop-opacity=".3"/><stop offset="1" stop-color="#2f7d4f" stop-opacity="0"/></radialGradient><filter id="sh" x="-10%" y="-10%" width="130%" height="130%"><feDropShadow dx="3" dy="5" stdDeviation="0" flood-color="#062f33" flood-opacity=".5"/></filter><clipPath id="isl"><polygon points="${pts}"/></clipPath></defs>
+ <polygon points="${pts}" fill="#fff" stroke="#fff" stroke-width="${5*k}" stroke-linejoin="round" filter="url(#sh)"/>
+ <g clip-path="url(#isl)">${RPOLY.map((p,i)=>p?`<polygon class="rg" data-r="${i}" points="${p.map(a=>P(a[0],a[1]).join(',')).join(' ')}" fill="${RC[i]}" stroke="#fff" stroke-width="${2*k}" opacity="${S.view&&S.view!==i?.45:1}"/>`:'').join('')}
+ <ellipse cx="${P(23.75,121.05).join('" cy="')}" rx="22" ry="100" fill="url(#mt)" transform="rotate(16 ${P(23.75,121.05).join(' ')})"/></g>
+ ${lines}${rt}${dots}${lbls}${S.view===0?RLAB.map(([la,lo],i)=>{const [x,y]=P(la,lo),n=ST.filter(s=>s.r===RK[i+1]&&!s.ns).length;return `<text class="rlab" x="${x}" y="${y}" text-anchor="middle" font-size="${26*k}" stroke-width="${6*k}">${esc(t('regions')[i+1])}</text><text class="rlab" x="${x}" y="${y+20*k}" text-anchor="middle" font-size="${14*k}" stroke-width="${4*k}">${esc(t('nSt')(n))}</text>`}).join(''):''}`}
+const RLAB=[[24.82,121.2],[24.08,120.78],[23.1,120.45],[23.55,121.38]];
+let anim;function animVB(b,reg){if(reg!==undefined){S.region=reg;renderRegions()}const a=S.vb.slice(),t0=performance.now();cancelAnimationFrame(anim);
+ const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
+ const step=now=>{const q=reduce?1:Math.min(1,(now-t0)/380),e=1-(1-q)**3;S.vb=a.map((v,j)=>v+(b[j]-v)*e);drawMap();if(q<1)anim=requestAnimationFrame(step)};anim=requestAnimationFrame(step)}
+function fitVB(b){const w=svg.clientWidth||400,h=svg.clientHeight||600,ar=h/w;let [x,y,bw,bh]=b;if(bh/bw>ar){const nw=bh/ar;x-=(nw-bw)/2;bw=nw}else{const nh=bw*ar;y-=(nh-bh)/2;bh=nh}return [x,y,bw,bh]}
+function zoomBy(f,cx,cy){const [x,y,w,h]=S.vb;const nw=Math.min(400,Math.max(6,w*f)),nh=nw*h/w;if(cx===undefined){cx=x+w/2;cy=y+h/2}S.vb=[cx-(cx-x)*nw/w,cy-(cy-y)*nh/h,nw,nh];drawMap()}
+const toVB=(ex,ey)=>{const r=svg.getBoundingClientRect();return [S.vb[0]+(ex-r.left)/r.width*S.vb[2],S.vb[1]+(ey-r.top)/r.height*S.vb[3]]};
+function renderRegions(){$('#regions').innerHTML=t('regions').map((r,i)=>`<button data-r="${i}" aria-pressed="${S.view===i}">${RC[i]?`<i style="background:${RC[i]}"></i>`:''}${esc(r)}</button>`).join('')}
+$('#regions').addEventListener('click',e=>{const b=e.target.closest('button');if(b){+b.dataset.r?openRegion(+b.dataset.r):backAll()}});
+$('#zin').onclick=()=>zoomBy(.6);$('#zout').onclick=()=>zoomBy(1/.6);
+svg.addEventListener('wheel',e=>{e.preventDefault();const [cx,cy]=toVB(e.clientX,e.clientY);zoomBy(e.deltaY>0?1.15:1/1.15,cx,cy)},{passive:false});
+const ptr=new Map();let moved=0,pinch0=0;
+svg.addEventListener('pointerdown',e=>{svg.setPointerCapture(e.pointerId);ptr.set(e.pointerId,[e.clientX,e.clientY]);moved=0;if(ptr.size===2){const [a,b]=[...ptr.values()];pinch0=Math.hypot(a[0]-b[0],a[1]-b[1])}});
+svg.addEventListener('pointermove',e=>{if(!ptr.has(e.pointerId))return;const p=ptr.get(e.pointerId),dx=e.clientX-p[0],dy=e.clientY-p[1];
+ if(ptr.size===1){moved+=Math.abs(dx)+Math.abs(dy);if(moved>6){svg.classList.add('drag');const r=svg.getBoundingClientRect();S.vb[0]-=dx/r.width*S.vb[2];S.vb[1]-=dy/r.height*S.vb[3];drawMap()}}
+ ptr.set(e.pointerId,[e.clientX,e.clientY]);
+ if(ptr.size===2){moved=99;const [a,b]=[...ptr.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch0){const [cx,cy]=toVB((a[0]+b[0])/2,(a[1]+b[1])/2);zoomBy(pinch0/d,cx,cy)}pinch0=d}});
+const endP=e=>{ptr.delete(e.pointerId);svg.classList.remove('drag');if(ptr.size<2)pinch0=0};
+svg.addEventListener('pointerup',e=>{const was=moved;endP(e);if(was<=6){const el=document.elementFromPoint(e.clientX,e.clientY),g=el?.closest('.st'),rg=el?.closest('.rg');if(g)pickSt(g.dataset.id);else if(rg&&S.view===0)openRegion(+rg.dataset.r)}});
+svg.addEventListener('pointercancel',endP);
+svg.addEventListener('keydown',e=>{const g=e.target.closest('.st');if(g&&(e.key==='Enter'||e.key===' ')){e.preventDefault();pickSt(g.dataset.id)}});
+new ResizeObserver(()=>drawMap()).observe(svg);
+
+/* ---------- station illustrations (drawn, not photos) ---------- */
+const SKY={n:['#ffe7b0','#fff6dc'],c:['#d4f3cf','#f2fbef'],s:['#ffd3c7','#fff0ea'],e:['#cfe9ff','#eef7ff']};
+function art(s,big){const id=s.id,sk=SKY[s.r]||SKY.n,u='a'+id;
+ const L=STL[id]||new Set();
+ const train=(x,y,c='#ff5a36')=>`<g transform="translate(${x} ${y})"><rect width="46" height="13" rx="5" fill="${c}"/><rect x="4" y="3" width="8" height="5" rx="1" fill="#fff"/><rect x="15" y="3" width="8" height="5" rx="1" fill="#fff"/><rect x="26" y="3" width="8" height="5" rx="1" fill="#fff"/><rect x="37" y="3" width="6" height="5" rx="1" fill="#cfe9ff"/><circle cx="9" cy="14" r="2" fill="#14213d"/><circle cx="37" cy="14" r="2" fill="#14213d"/></g>`;
+ const track=y=>`<rect x="0" y="${y}" width="160" height="2" fill="#14213d" opacity=".5"/>`;
+ const mtn=(c1,c2)=>`<path d="M0 62L24 34 44 52 70 24 98 54 122 30 160 58V100H0Z" fill="${c1}"/><path d="M0 70L30 50 56 66 84 44 114 66 140 52 160 64V100H0Z" fill="${c2}"/>`;
+ const sea=y=>`<rect x="0" y="${y}" width="160" height="${100-y}" fill="#5cc8e8"/><path d="M0 ${y+6}q10-4 20 0t20 0 20 0 20 0 20 0 20 0 20 0 20 0" fill="none" stroke="#fff" stroke-width="1.6" opacity=".8"/>`;
+ const field=`<rect x="0" y="66" width="160" height="34" fill="#9fdc7a"/><path d="M0 74H160M0 82H160M0 90H160" stroke="#7cc45b" stroke-width="1.4"/>`;
+ const tree=(x,y,k=1)=>`<g transform="translate(${x} ${y}) scale(${k})"><rect x="-1.5" y="0" width="3" height="8" fill="#8a5a3b"/><circle cx="0" cy="-3" r="7" fill="#3f9d5a"/></g>`;
+ const hall=(x,y,w,h,wall,roof,door='#14213d')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${wall}"/><path d="M${x-5} ${y}L${x+w/2} ${y-h*.55} ${x+w+5} ${y}Z" fill="${roof}"/><rect x="${x+w/2-5}" y="${y+h-12}" width="10" height="12" rx="2" fill="${door}"/>${[.18,.72].map(f=>`<rect x="${x+w*f}" y="${y+5}" width="${w*.12}" height="${h*.35}" fill="#cfe9ff"/>`).join('')}`;
+ const sun=`<circle cx="132" cy="22" r="10" fill="#ffd24a"/>`;
+ let g='';
+ const SPEC={
+  '1000':()=>`<rect x="108" y="10" width="18" height="56" fill="#9aa9b8"/><rect x="18" y="24" width="10" height="42" fill="#b6c2ce"/>${field.replace('#9fdc7a','#d9d2c3').replace(/#7cc45b/g,'#c9c0ad')}<rect x="30" y="42" width="100" height="24" fill="#f3e2c2"/><path d="M24 42L40 30H120L136 42Z" fill="#b5532f"/><path d="M42 30L54 22H106L118 30Z" fill="#c8673f"/>${[0,1,2,3,4,5,6,7].map(i=>`<rect x="${36+i*12}" y="47" width="6" height="12" fill="#8fb4d6"/>`).join('')}`,
+  '3300':()=>`<rect x="96" y="30" width="56" height="34" rx="4" fill="#fff" stroke="#c8d3dc"/><path d="M96 34q28-14 56 0" fill="none" stroke="#c8d3dc" stroke-width="3"/><rect x="14" y="40" width="74" height="26" fill="#c4553a"/><rect x="40" y="22" width="22" height="44" fill="#b14630"/><path d="M38 22L51 8 64 22Z" fill="#3b4a5a"/><circle cx="51" cy="31" r="5" fill="#fff"/>${[20,30,68,78].map(x=>`<rect x="${x}" y="47" width="6" height="10" fill="#fff3d6"/>`).join('')}`,
+  '1210':()=>`<rect x="20" y="40" width="96" height="26" fill="#d6d0c4"/><rect x="56" y="16" width="24" height="50" fill="#c9c2b4"/><path d="M54 16L68 4 82 16Z" fill="#5d6b78"/><circle cx="68" cy="26" r="6" fill="#fff" stroke="#5d6b78"/>${[26,38,90,102].map(x=>`<path d="M${x} 58v-10a4 4 0 0 1 8 0v10Z" fill="#8fb4d6"/>`).join('')}`,
+  '4220':()=>`<rect x="24" y="34" width="104" height="32" fill="#fbfaf5" stroke="#d6d0c4"/><rect x="24" y="30" width="104" height="5" fill="#e3ddd0"/>${[0,1,2,3,4,5,6].map(i=>`<path d="M${32+i*13} 60v-9a4 4 0 0 1 8 0v9Z" fill="#8fb4d6"/><path d="M${32+i*13} 46v-5a4 4 0 0 1 8 0v5Z" fill="#8fb4d6"/>`).join('')}`,
+  '4400':()=>`<rect x="26" y="44" width="108" height="22" fill="#cfe9ff" stroke="#9fc5df"/><path d="M14 44q20-22 40-6t40-6 40-4 14 8V48H14Z" fill="#5fb36a"/>${[40,62,84,106].map(x=>`<rect x="${x}" y="48" width="3" height="18" fill="#9fc5df"/>`).join('')}`,
+  '7000':()=>`${mtn('#7fb77e','#5e9f6a')}${sea(76)}<rect x="40" y="48" width="80" height="22" fill="#fff"/><path d="M34 48L80 36 126 48Z" fill="#2f6f8f"/>`,
+  '6000':()=>`${mtn('#89c48a','#6aa874')}<rect x="44" y="50" width="72" height="18" fill="#fff3e0"/><path d="M36 52L80 28 124 52Z" fill="#9a5b34"/><path d="M60 52L80 40 100 52" fill="none" stroke="#fff" stroke-width="2"/>`,
+  '4080':()=>`${hall(30,44,70,22,'#f6efe2','#6f8796')}${train(102,58,'#c0392b')}`,
+  '3434':()=>`${mtn('#a7d89a','#85c487')}${tree(20,62,1.3)}${tree(140,60,1.4)}<rect x="46" y="48" width="68" height="20" fill="#9b6a43"/><path d="M38 50L80 32 122 50Z" fill="#3b3b3b"/><rect x="74" y="56" width="12" height="12" fill="#5a3a24"/>`,
+  '0900':()=>`${sea(60)}<path d="M100 58h44l-6 8h-34Z" fill="#fff"/><rect x="112" y="48" width="16" height="10" fill="#fff"/><rect x="118" y="40" width="4" height="8" fill="#ff5a36"/>${hall(16,40,64,26,'#f2f2f2','#8796a5')}`,
+  '3360':()=>`${field}<path d="M30 66A50 50 0 0 1 130 66Z" fill="#c9b79c"/><path d="M38 66A42 42 0 0 1 122 66" fill="none" stroke="#8a6f4e" stroke-width="2"/>${[0,1,2,3,4,5,6].map(i=>{const a=Math.PI*(i+1)/8;return `<line x1="80" y1="66" x2="${80-42*Math.cos(a)}" y2="${66-42*Math.sin(a)}" stroke="#8a6f4e" stroke-width="1.5"/>`}).join('')}`,
+ };
+ const lantern=(x,y)=>`<g transform="translate(${x} ${y})"><path d="M-5 0h10l-2 12h-6Z" fill="#ffb347"/><circle cx="0" cy="13" r="1.6" fill="#ff5a36"/></g>`;
+ if(SPEC[id])g=SPEC[id]();
+ else if(['7332','7335','7336','7334','7333','7331'].includes(id))g=`${mtn('#93cf8f','#74b97c')}${[[30,18],[56,30],[92,14],[120,34],[70,8]].map(([x,y])=>lantern(x,y)).join('')}${hall(54,52,52,16,'#a0714b','#4a4a4a')}`;
+ else if(['7190','7210','7230','7220','7240','7250','7260'].includes(id))g=`${sea(54)}<path d="M96 56q10-14 20-6 6-6 12 0 8 0 10 6Z" fill="#5f9e6b"/>${field.replace('66','68')}${hall(18,50,58,18,'#fff','#2f8f6f')}`;
+ else if(['1208','1207','1206','1205','1204'].includes(id))g=`${mtn('#93cf8f','#74b97c')}${hall(50,50,60,18,'#b07d52','#4a4a4a')}${tree(26,60)}${tree(136,60)}`;
+ else if(s.cl<=2)g=`<rect x="12" y="20" width="16" height="46" fill="#b6c2ce"/><rect x="32" y="30" width="14" height="36" fill="#c8d3dc"/><rect x="118" y="16" width="16" height="50" fill="#aab8c6"/><rect x="138" y="34" width="14" height="32" fill="#c8d3dc"/>${hall(48,42,68,24,'#fff','#ff8a5c')}`;
+ else if(L.has('LINE_WSEA')||L.has('LINE_S')||L.has('LINE_N')||L.has('LINE_I'))g=`${mtn('#a7d89a','#8ccc8f')}${sea(62)}${hall(50,46,56,18,'#fff','#3b8fb3')}`;
+ else if(L.has('LINE_J')||L.has('LINE_NW')||L.has('LINE_PX')||L.has('LINE_T')||L.has('LINE_WM'))g=`${mtn('#9fd39a','#7fc283')}${hall(54,50,52,16,'#fff7e6','#8a6f4e')}${tree(30,60)}${tree(130,60)}`;
+ else g=`${field}${hall(52,48,56,18,'#fff','#e07a3f')}${tree(26,60)}${tree(136,58)}${tree(146,62,.8)}`;
+ return `<svg viewBox="0 0 160 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="${u}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sk[0]}"/><stop offset="1" stop-color="${sk[1]}"/></linearGradient></defs><rect width="160" height="100" fill="url(#${u})"/>${sun}${g}${track(86)}${SPEC[id]&&id==='4080'?'':train(big?96:100,73)}<rect y="88" width="160" height="12" fill="#e9dfc9"/></svg>`}
+
+function openRegion(i){S.view=i;const cs=counties(i);if(!cs.includes(S.county))S.county=cs[0];$('#mapwrap').classList.add('small');$('#picker').hidden=false;renderAll();requestAnimationFrame(()=>{animVB(fitVB(REG[i]),i);$('#mapbox').scrollIntoView({behavior:'smooth',block:'start'})})}
+function backAll(picked){S.view=0;$('#mapwrap').classList.remove('small');$('#picker').hidden=true;renderAll();requestAnimationFrame(()=>animVB(fitVB(REG[0]),0));if(picked&&S.from&&S.to&&matchMedia('(max-width:900px)').matches)document.querySelector('.ticket').scrollIntoView({behavior:'smooth',block:'start'})}
+const counties=i=>[...new Set(ST.filter(s=>s.r===RK[i]).map(s=>s.cty))];
+function renderPicker(){const p=$('#picker');if(!S.view||!ST.length){p.hidden=true;return}p.hidden=false;
+ const cs=counties(S.view),who=S.active==='from'?t('from'):t('to');
+ const list=ST.filter(s=>s.r===RK[S.view]&&s.cty===S.county).sort((a,b)=>(a.cl>2)-(b.cl>2)||a.id.localeCompare(b.id));
+ p.innerHTML=`<div class="pk-h"><button class="back" id="backAll">${esc(t('back'))}</button><h3>${esc(t('pickIn')(t('regions')[S.view],who))}</h3></div>
+ <div class="ctabs">${cs.map(c=>`<button data-c="${esc(c)}" aria-pressed="${c===S.county}">${esc(cty(c))}<small>${ST.filter(s=>s.r===RK[S.view]&&s.cty===c).length}</small></button>`).join('')}</div>
+ <div class="cards">${list.map(s=>`<button class="card ${s.cl<=1?'big':''} ${s.id===S.from||s.id===S.to?'sel':''}" data-id="${s.id}" ${s.ns?'disabled':''}><span class="pic">${PH[s.id]?`<img src="photos/${s.id}.webp" alt="" loading="lazy" width="480" height="300">`:art(s,s.cl<=1)}</span><span class="tx"><b>${esc(nm(s))}</b><small>${esc(s.ns?t('noSvc'):sub(s))}</small>${s.cl<=1?`<br><span class="tag">${esc(t('bigSt'))}</span>`:''}${PH[s.id]?`<span class="cr">© ${esc(PH[s.id][0]||'—')} · ${esc(PH[s.id][1])}</span>`:''}</span></button>`).join('')}</div>
+ <p class="artnote">${esc(t('artNote'))}</p>`}
+$('#picker').addEventListener('click',e=>{if(e.target.closest('#backAll')){backAll();return}const c=e.target.closest('[data-c]');if(c){S.county=c.dataset.c;renderPicker();return}const b=e.target.closest('.card');if(b&&!b.disabled)pickSt(b.dataset.id)});
+/* ---------- graph distance ---------- */
+function sp(a,b){if(a===b)return {km:0,path:[a]};const d={[a]:0},p={},seen=new Set();let q=[a];
+ while(q.length){q.sort((x,y)=>d[x]-d[y]);const u=q.shift();if(seen.has(u))continue;seen.add(u);if(u===b)break;for(const [v,w] of ADJ[u]||[])if(d[u]+w<(d[v]??1e9)){d[v]=d[u]+w;p[v]=u;q.push(v)}}
+ if(d[b]===undefined)return null;const path=[b];while(path[0]!==a)path.unshift(p[path[0]]);return {km:d[b],path}}
+
+/* ---------- picking ---------- */
+const pickSt=id=>{const s=byId[id];if(!s)return;if(s.ns){toast(nm(s)+'：'+t('noSvc'));return}
+ if(S.active==='from'){S.from=id;if(S.to===id)S.to=null;S.active='to'}else{S.to=id;if(S.from===id)S.from=null;S.active=S.from?'to':'from'}
+ S.res=null;S.hl=S.from&&S.to?sp(S.from,S.to)?.path:null;if(S.view){backAll(true)}else renderAll()};
+function toast(m){const d=document.createElement('div');d.textContent=m;d.style.cssText='position:fixed;left:50%;top:20px;transform:translateX(-50%);background:#14213d;color:#fff;padding:12px 18px;border-radius:14px;font-weight:700;z-index:60';document.body.appendChild(d);setTimeout(()=>d.remove(),2200)}
+function renderSlots(){const f=byId[S.from],o=byId[S.to];
+ $('#fromName').innerHTML=f?esc(nm(f)):`<span class="ph">${esc(t('pickFrom'))}</span>`;$('#fromSub').textContent=sub(f);
+ $('#toName').innerHTML=o?esc(nm(o)):`<span class="ph">${esc(t('pickTo'))}</span>`;$('#toSub').textContent=sub(o);
+ $('#slotFrom').classList.toggle('active',S.active==='from');$('#slotTo').classList.toggle('active',S.active==='to');
+ for(const [el,st] of [['#slotFrom',f],['#slotTo',o]]){const b=$(el);b.querySelector('.sth')?.remove();if(st&&PH[st.id]){const im=document.createElement('img');im.className='sth';im.alt='';im.src='photos/'+st.id+'.webp';b.appendChild(im)}}
+ const r=f&&o&&f!==o?sp(S.from,S.to):null;$('#kmTag').textContent=r?`${t('km2')} ${r.km.toFixed(1)} ${t('km')}`:''}
+$('#slotFrom').onclick=()=>{S.active='from';renderAll()};
+$('#slotTo').onclick=()=>{S.active='to';renderAll()};
+$('#swap').onclick=()=>{[S.from,S.to]=[S.to,S.from];S.res=null;S.hl=S.hl?S.hl.slice().reverse():null;renderAll()};
+const norm=s=>String(s).toLowerCase().replace(/台/g,'臺').replace(/[\s’'()（）\-]/g,'');
+function findSt(q){q=norm(q||'');if(!q)return null;const L=ST.filter(s=>!s.ns);return L.find(s=>[s.id,s.zh,s.en,s.ja,s.ko].some(v=>norm(v)===q))||L.find(s=>[s.zh,s.en,s.ja,s.ko].some(v=>norm(v).includes(q)))||null}
+const POP=['1000','3300','4400','7000','4220','6000','7190','7332','3434','1208'];
+function renderSugg(){const q=norm($('#q').value);
+ const list=q?ST.filter(s=>!s.ns&&[s.zh,s.en,s.ja,s.ko].some(v=>norm(v).includes(q))).slice(0,10):POP.map(id=>byId[id]).filter(Boolean);
+ $('#sugg').innerHTML=(q?'':`<span class="lbl2" style="align-self:center;margin:0 4px 0 0">${esc(t('popular'))}</span>`)+list.map(s=>`<button class="chip" data-id="${s.id}" aria-pressed="${s.id===S.from||s.id===S.to}">${esc(nm(s))}${q?`<small>${esc(sub(s))}</small>`:''}</button>`).join('')}
+$('#q').addEventListener('input',renderSugg);
+$('#q').addEventListener('keydown',e=>{if(e.key==='Enter'){const b=$('#sugg [data-id]');if(b){pickSt(b.dataset.id);$('#q').value='';renderSugg()}}});
+$('#sugg').addEventListener('click',e=>{const b=e.target.closest('[data-id]');if(b){pickSt(b.dataset.id);$('#q').value='';renderSugg()}});
+
+/* ---------- form ---------- */
+const dkey=d=>d.replace(/-/g,'');
+function renderDate(){const d=[['today',0],['tomorrow',1],['after',2]];
+ $('#dayChips').innerHTML=d.map(([k,n])=>`<button class="chip" data-d="${addDays(n)}" aria-pressed="${S.date===addDays(n)}">${esc(t(k))}</button>`).join('');
+ const di=$('#date');if(DAYS.length){di.min=DAYS[0].replace(/(\d{4})(\d\d)(\d\d)/,'$1-$2-$3');di.max=DAYS[DAYS.length-1].replace(/(\d{4})(\d\d)(\d\d)/,'$1-$2-$3')}di.value=S.date;
+ $('#time').innerHTML=`<option value="-1">${esc(t('anytime'))}</option>`+Array.from({length:20},(_,i)=>i+4).map(h=>`<option value="${h}">${pad(h)}:00</option>`).join('');$('#time').value=S.time;
+ $('#cls').innerHTML=['all','tse','cg','local'].map(c=>`<option value="${c}">${esc(c==='all'?t('all'):t('g_'+c))}</option>`).join('');$('#cls').value=S.cls}
+$('#dayChips').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(b){S.date=b.dataset.d;S.res=null;renderAll()}});
+$('#date').onchange=e=>{if(e.target.value){S.date=e.target.value;S.res=null;renderAll()}};
+$('#time').onchange=e=>{S.time=+e.target.value;if(S.res)search()};
+$('#cls').onchange=e=>{S.cls=e.target.value;if(S.res)search()};
+function renderPax(){$('#pax').innerHTML=['adult','child','senior'].map(k=>`<div class="pr"><div><b>${esc(t(k))}</b><small>${esc(t(k+'N'))}</small></div><div class="stp"><button data-k="${k}" data-v="-1" aria-label="−">−</button><output class="num">${S.pax[k]}</output><button data-k="${k}" data-v="1" aria-label="+">+</button></div></div>`).join('')}
+$('#pax').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.k;S.pax[k]=Math.max(0,Math.min(9,S.pax[k]+ +b.dataset.v));if(S.pax.adult+S.pax.child+S.pax.senior===0)S.pax[k]=1;renderPax();if(S.res)renderRes()});
+
+/* ---------- timetable search ---------- */
+const hm=m=>`${pad(Math.floor(m/60)%24)}:${pad(m%60)}`;
+const durTxt=m=>`${m>=60?Math.floor(m/60)+t('hr')+' ':''}${m%60}${t('min')}`;
+const fareOf=(c,km)=>Math.round(Math.max(10,km)*RATE[c]);
+const paxFare=f=>S.pax.adult*f+(S.pax.child+S.pax.senior)*Math.round(f/2);
+// a leg: {tr, a, b} with tr = train record index, a/b stop positions
+function trainOf(i){const r=TT.trains[i];return {i,no:r[0],c:r[1],st:r[2],note:TT.notes[r[3]],noteEn:TT.notes[r[4]],fac:r[5]}}
+function legInfo(tr,a,b){const s=tr.st;return {tr,a,b,dep:s[a*4+2],arr:s[b*4+1],km:(s[b*4+3]-s[a*4+3])/10,from:ST[s[a*4]].id,to:ST[s[b*4]].id,stops:b-a}}
+const legFare=l=>fareOf(l.tr.c,l.km);
+const HUBS=['1000','0920','0930','1040','1210','1190','1193','1250','3300','3360','3430','4080','4220','4270','4400','4340','5000','5050','5120','6000','7000','7130','7190','7360','7330','2260'];
+function dayTrains(){const k=dkey(S.date);let ids=TT.days[k];if(!ids)return null;return ids.map(trainOf).filter(x=>x.c!=='spc'&&(S.cls==='all'||GRP[x.c]===S.cls))}
+function search(){
+ const r=$('#res');if(!TT)return [];
+ if(!S.from||!S.to){S.res=null;r.innerHTML=`<h2>${esc(t('find'))}</h2><div class="empty">${esc(t('needSt'))}</div>`;return []}
+ if(S.from===S.to){S.res=null;r.innerHTML=`<h2>${esc(t('find'))}</h2><div class="empty">${esc(t('same'))}</div>`;return []}
+ const list=dayTrains();if(!list){S.res=[];r.innerHTML=`<h2>${esc(t('find'))}</h2><div class="empty">${esc(t('outRange'))}</div>`;return []}
+ const now=new Date(),isToday=S.date===ymd(now),nowMin=now.getHours()*60+now.getMinutes(),start=Math.max(isToday?nowMin:0,S.time<0?0:S.time*60);
+ const A=ST.findIndex(s=>s.id===S.from),B=ST.findIndex(s=>s.id===S.to);
+ const pos=(tr,si)=>{for(let k=0;k<tr.st.length;k+=4)if(tr.st[k]===si)return k/4;return -1};
+ const out=[];
+ for(const tr of list){const a=pos(tr,A);if(a<0)continue;const b=pos(tr,B);if(b>a){const l=legInfo(tr,a,b);if(l.dep>=start)out.push({legs:[l],dep:l.dep,arr:l.arr})}}
+ // one transfer
+ const fromA=[],toB=[];
+ for(const tr of list){const a=pos(tr,A);if(a>=0&&tr.st[a*4+2]>=start)fromA.push([tr,a]);const b=pos(tr,B);if(b>0)toB.push([tr,b])}
+ const xs=[];
+ for(const h of HUBS){const H=ST.findIndex(s=>s.id===h);if(H<0||H===A||H===B)continue;
+  for(const [t1,a] of fromA){const hp=pos(t1,H);if(hp<=a)continue;const l1=legInfo(t1,a,hp);
+   let best=null;for(const [t2,b] of toB){if(t2===t1)continue;const hp2=pos(t2,H);if(hp2<0||hp2>=b)continue;const dep=t2.st[hp2*4+2];if(dep<l1.arr+5||dep>l1.arr+150)continue;const arr=t2.st[b*4+1];if(!best||arr<best.arr)best={l2:legInfo(t2,hp2,b),arr}}
+   if(best)xs.push({legs:[l1,best.l2],dep:l1.dep,arr:best.arr})}}
+ // keep transfers only if strictly faster than any direct leaving no earlier, and dedupe by departure
+ const directBest=d=>Math.min(...out.filter(o=>o.dep>=d).map(o=>o.arr),1e9);
+ const byDep={};for(const x of xs){if(x.arr>=directBest(x.dep))continue;const k=x.legs[0].tr.no;if(!byDep[k]||x.arr<byDep[k].arr)byDep[k]=x}
+ let all=out.concat(Object.values(byDep));
+ // drop dominated options (leave later & arrive earlier exists)
+ all=all.filter(o=>o.legs.length===1||!all.some(p=>p!==o&&p.dep>=o.dep&&p.arr<=o.arr&&(p.dep>o.dep||p.arr<o.arr)));
+ all.sort((x,y)=>x.dep-y.dep||x.arr-y.arr);
+ S.res=all;S.shown=12;S.hl=all[0]?pathOf(all[0]):sp(S.from,S.to)?.path;renderRes();renderSteps();drawMap();return all}
+function pathOf(o){const ids=[];for(const l of o.legs){for(let k=l.a;k<=l.b;k++){const id=ST[l.tr.st[k*4]].id;if(ids[ids.length-1]!==id)ids.push(id)}}
+ // fill gaps between consecutive stops along track graph for a nicer line
+ const full=[ids[0]];for(let i=1;i<ids.length;i++){const p=sp(ids[i-1],ids[i]);(p?p.path.slice(1):[ids[i]]).forEach(x=>full.push(x))}return full}
+const optFare=o=>o.legs.reduce((s,l)=>s+legFare(l),0);
+function renderRes(){const r=$('#res');if(!S.res){r.innerHTML='';return}
+ const list=S.res,np=S.pax.adult+S.pax.child+S.pax.senior;
+ r.innerHTML=`<h2>${esc(nm(byId[S.from]))} → ${esc(nm(byId[S.to]))}</h2><p class="sub">${esc(t('resSub')(list.length,S.date))}</p><div class="trains">`+
+ (list.length?list.slice(0,S.shown).map((o,i)=>{const l0=o.legs[0],f=optFare(o);
+  return `<div class="tr"><div>${o.legs.map(l=>`<span class="badge b-${l.tr.c}">${esc(cname(l.tr.c))}</span><span class="tno num">${esc(t('trainNo'))} ${esc(l.tr.no)}</span>`).join('')}</div>
+  <div class="times"><b class="num">${hm(o.dep)}</b><span class="ln"></span><small>${esc(durTxt(o.arr-o.dep))}<br>${o.legs.length>1?esc(t('xfer1')):esc(t('stops')(l0.stops))}</small><span class="ln"></span><b class="num">${hm(o.arr)}</b></div>
+  <div class="price"><b class="num">NT$${paxFare(f).toLocaleString()}</b><small>${np} ${esc(t('seats'))} · ${o.legs.reduce((s,l)=>s+l.km,0).toFixed(1)} ${esc(t('km'))}</small></div>
+  ${o.legs.length>1?`<div class="xfer"><span class="pill">${esc(t('xferAt')(nm(byId[o.legs[1].from]),o.legs[1].dep-o.legs[0].arr))}</span></div>`:''}
+  <div class="acts">${o.legs.map((l,j)=>`<button data-v="${i}" data-l="${j}">${esc(t('viewStops'))}${o.legs.length>1?' '+esc(l.tr.no):''}</button>`).join('')}<button class="buy" data-b="${i}">${esc(t('choose'))}</button></div></div>`}).join('')
+ :`<div class="empty">${esc(t('none'))}</div>`)+'</div>'+(list.length>S.shown?`<button class="more" id="more">${esc(t('showMore'))} (${list.length-S.shown})</button>`:'')}
+$('#find').onclick=()=>{search();$('#res').scrollIntoView({behavior:'smooth',block:'start'})};
+$('#res').addEventListener('click',e=>{const v=e.target.closest('[data-v]'),b=e.target.closest('[data-b]');
+ if(e.target.closest('#more')){S.shown+=15;renderRes();return}
+ if(v){const o=S.res[+v.dataset.v];S.hl=pathOf(o);drawMap();openStops(o.legs[+v.dataset.l])}
+ if(b){openPay(+b.dataset.b)}});
+
+/* ---------- stops sheet ---------- */
+function openStops(l){const tr=l.tr,s=tr.st,n=s.length/4;
+ $('#sheetH').innerHTML=`<span class="badge b-${tr.c}">${esc(cname(tr.c))}</span> <span class="num">${esc(tr.no)}</span>`;
+ const fac=[...(tr.fac||'')].map(c=>T[S.lang].fac[c]).filter(Boolean);
+ const note=S.lang==='zh'||S.lang==='ja'?tr.note:(tr.noteEn||tr.note);
+ let h=`<div class="sum"><div><b style="font-size:18px">${esc(nm(ST[s[0]]))} → ${esc(nm(ST[s[(n-1)*4]]))}</b><span class="num">${hm(s[2])}–${hm(s[(n-1)*4+1])}</span></div><div><span>${esc(t('stops')(n))}</span><span class="num">${((s[(n-1)*4+3]-s[3])/10).toFixed(1)} ${esc(t('km'))}</span></div>${note?`<div><small>${esc(note)}</small></div>`:''}</div>`;
+ if(fac.length)h+=`<div class="fac">${fac.map(f=>`<span>${esc(f)}</span>`).join('')}</div>`;
+ h+=`<p class="lbl2" style="margin:0">${esc(t('stopList'))}</p><ol class="tl">`;
+ for(let k=0;k<n;k++){const st=ST[s[k*4]],a=s[k*4+1],d=s[k*4+2],inR=k>=l.a&&k<=l.b,end=k===l.a||k===l.b;
+  h+=`<li class="${inR?'in':''} ${end?'end':''}"><span class="t num">${hm(k===0?d:a)}</span><span class="dt"></span><span><b>${esc(nm(st))}</b>${end?` <small>· ${esc(k===l.a?t('board'):t('alight'))}</small>`:''}</span><small class="num">${k>0&&k<n-1&&d!==a?hm(d)+' '+esc(t('dep')):''}</small></li>`}
+ $('#sheetBody').innerHTML=h+'</ol>';$('#sheet').classList.add('open');$('#closeSheet').focus()}
+
+/* ---------- pay ---------- */
+const PAY=[['card','<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/>'],['mobile','<rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/>'],['ecard','<rect x="3" y="6" width="18" height="12" rx="3"/><path d="M7 12h4M15 10a3 3 0 0 1 0 4"/>'],['store','<path d="M3 9l2-5h14l2 5M4 9v11h16V9M3 9h18"/><path d="M10 20v-6h4v6"/>']];
+function openPay(i){const o=S.res[i];S.pick=o;S.hl=pathOf(o);drawMap();renderSteps();const f=optFare(o),tot=paxFare(f);
+ $('#sheetH').textContent=t('pay');
+ const legs=o.legs.map((l,j)=>`<div><span>${o.legs.length>1?esc(t('leg').replace('{n}',j+1))+' · ':''}<span class="badge b-${l.tr.c}">${esc(cname(l.tr.c))}</span> <span class="num">${esc(l.tr.no)}</span></span><b class="num">${hm(l.dep)}–${hm(l.arr)}</b></div><div><small>${esc(nm(byId[l.from]))} → ${esc(nm(byId[l.to]))} · ${l.km.toFixed(1)} ${esc(t('km'))}</small><small class="num">${esc(t('fare'))} NT$${legFare(l)}</small></div>`).join('');
+ const lines=['adult','child','senior'].filter(k=>S.pax[k]).map(k=>`<div><span>${esc(t(k))} × ${S.pax[k]}</span><b class="num">NT$${(S.pax[k]*(k==='adult'?f:Math.round(f/2))).toLocaleString()}</b></div>`).join('');
+ $('#sheetBody').innerHTML=`<div class="sum"><div><b style="font-size:20px">${esc(nm(byId[S.from]))} → ${esc(nm(byId[S.to]))}</b><span class="num">${esc(S.date)}</span></div>${legs}${lines}<div class="tot"><span>${esc(t('total'))}</span><span class="num">NT$${tot.toLocaleString()}</span></div></div>
+ <p class="lbl2" style="margin:0">${esc(t('payWith'))}</p><div class="pays">${PAY.map(([k,ic])=>`<button class="pay" data-p="${k}" aria-pressed="${S.payM===k}"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">${ic}</svg>${esc(t(k))}</button>`).join('')}</div>
+ <button class="go" id="payGo">${esc(t('confirm'))} · NT$${tot.toLocaleString()}</button><p class="warn">${esc(t('simWarn'))}</p>`;
+ $('#sheet').classList.add('open');$('#closeSheet').focus()}
+$('#sheetBody').addEventListener('click',e=>{const p=e.target.closest('.pay');if(p){S.payM=p.dataset.p;document.querySelectorAll('.pay').forEach(b=>b.setAttribute('aria-pressed',b===p))}
+ if(e.target.closest('#payGo')){$('#sheetBody').innerHTML=`<div class="spin"></div><p style="text-align:center;font-weight:700">${esc(t('paying'))}</p>`;setTimeout(showTicket,1300)}
+ if(e.target.closest('#again')){closeSheet();S.res=null;S.pick=null;S.to=null;S.hl=null;S.active='to';renderAll();window.scrollTo({top:0,behavior:'smooth'})}});
+function qr(seed){let s=seed>>>0,c='';const rnd=()=>(s=(s*1103515245+12345)>>>0)/4294967296;
+ const fin=(x,y)=>`<rect x="${x}" y="${y}" width="7" height="7" fill="#14213d"/><rect x="${x+1}" y="${y+1}" width="5" height="5" fill="#fff"/><rect x="${x+2}" y="${y+2}" width="3" height="3" fill="#14213d"/>`;
+ for(let y=0;y<21;y++)for(let x=0;x<21;x++){if((x<8&&y<8)||(x>12&&y<8)||(x<8&&y>12))continue;if(rnd()<.48)c+=`<rect x="${x}" y="${y}" width="1" height="1"/>`}
+ return `<svg viewBox="-1 -1 23 23" width="130" height="130" style="background:#fff;border-radius:8px" aria-label="QR"><g fill="#14213d">${c}</g>${fin(0,0)}${fin(14,0)}${fin(0,14)}</svg>`}
+function showTicket(){const o=S.pick,no='TR'+dkey(S.date).slice(2)+o.legs[0].tr.no+String(Date.now()).slice(-4);
+ $('#sheetH').textContent=t('done');renderSteps(4);
+ $('#sheetBody').innerHTML=`<div class="tk"><div class="top2"><span>${esc(t('ticketHead'))}</span><span class="num">${esc(S.date)}</span></div><div class="mid"><div><div class="big">${esc(nm(byId[S.from]))}<br>→ ${esc(nm(byId[S.to]))}</div>${o.legs.map(l=>`<p style="margin:8px 0 0"><span class="badge b-${l.tr.c}">${esc(cname(l.tr.c))}</span> <b class="num">${esc(l.tr.no)} · ${hm(l.dep)}–${hm(l.arr)}</b></p>`).join('')}<p style="margin:6px 0 0">${['adult','child','senior'].filter(k=>S.pax[k]).map(k=>esc(t(k))+' ×'+S.pax[k]).join('、')}</p><span class="stamp">${esc(t('demo'))}</span></div>${qr(+o.legs[0].tr.no*7919+Date.now()%9973)}</div></div>
+ <div class="sum"><div><span>${esc(t('order'))}</span><b class="num">${no}</b></div><div><span>${esc(t('total'))}</span><b class="num">NT$${paxFare(optFare(o)).toLocaleString()} · ${esc(t(S.payM))}</b></div><div><span>${esc(t('showQR'))}</span><span>${esc(t('valid'))}</span></div></div>
+ <button class="go" id="again">${esc(t('again'))}</button>`}
+const closeSheet=()=>$('#sheet').classList.remove('open');
+$('#closeSheet').onclick=closeSheet;$('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeSheet();$('#chat').classList.remove('open')}});
+
+/* ---------- lines section ---------- */
+function renderLines(){if(!LINES.length)return;const li=['zh','en','ja','ko'].indexOf(S.lang);
+ $('#linesSub').textContent=t('linesSub')(LINES.length,ST.length);
+ $('#ltabs').innerHTML=LINES.map((l,i)=>`<button data-i="${i}" aria-pressed="${S.line===i}"><i style="background:${LC[i]}"></i>${esc(l.n[li])}</button>`).join('');
+ const l=LINES[S.line],k0=byId[l.s[0]];
+ $('#strip').style.setProperty('--lc',LC[S.line]);
+ $('#strip').innerHTML=`<h3>${esc(l.n[li])}</h3><p>${esc(nm(byId[l.s[0]]))} — ${esc(nm(byId[l.s[l.s.length-1]]))} · ${l.s.length} ${S.lang==='en'?'stations':S.lang==='ko'?'역':'站'}</p><ol class="sts">`+l.s.map((id,j)=>{const s=byId[id];const d=j?sp(l.s[0],id):null;
+  return `<li class="${s.cl<=1?'big':''} ${s.ns?'no':''}"><button data-id="${id}" ${s.ns?`title="${esc(t('noSvc'))}"`:''}><span class="km num">${d?d.km.toFixed(1):'0.0'}</span><b>${esc(nm(s))}</b><small>${esc(s.ns?t('noSvc'):sub(s))}</small></button></li>`}).join('')+'</ol>';
+ $('#srcNote').textContent=t('src');renderCredits()}
+function renderCredits(){const el=$('#credits');if(!el)return;const ids=Object.keys(PH);if(!ids.length){el.hidden=true;return}el.hidden=false;
+ el.querySelector('summary').textContent=t('photoCred')+` (${ids.length})`;
+ el.querySelector('ol').innerHTML=ids.filter(id=>byId[id]).map(id=>{const [a,l,u]=PH[id];return `<li><b>${esc(nm(byId[id]))}</b>：${esc(a||'—')} · ${u?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(l)}</a>`:esc(l)}</li>`}).join('')}
+$('#ltabs').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(b){S.line=+b.dataset.i;renderLines();const l=LINES[S.line];S.hl=l.s;drawMap()}});
+$('#strip').addEventListener('click',e=>{const b=e.target.closest('[data-id]');if(b){pickSt(b.dataset.id);document.querySelector('.ticket').scrollIntoView({behavior:'smooth',block:'center'})}});
+
+/* ---------- steps & i18n ---------- */
+function renderSteps(force){const st=force||(S.pick&&$('#sheet').classList.contains('open')?4:S.res?3:S.from&&S.to&&S.from!==S.to?2:1);
+ $('#steps').innerHTML=t('steps').map((s,i)=>`<li class="${i+1===st?'on':i+1<st?'ok':''}"><i class="num">${i+1<st?'✓':i+1}</i>${esc(s)}</li>`).join('')}
+function applyLang(){document.documentElement.lang={zh:'zh-Hant',en:'en',ja:'ja',ko:'ko'}[S.lang];
+ document.querySelectorAll('[data-t]').forEach(el=>{const v=t(el.dataset.t);if(typeof v==='string')el.textContent=v});
+ document.querySelectorAll('[data-tp]').forEach(el=>el.placeholder=t(el.dataset.tp));
+ document.querySelectorAll('#langs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.l===S.lang));
+ $('#findTxt').textContent=TT?t('find'):t('loading');renderQs();if($('#modeTag'))$('#modeTag').textContent=t(MODE==='basic'?'modeBasic':'modeAI')}
+$('#langs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.lang=b.dataset.l;try{localStorage.setItem('rail-lang',S.lang)}catch(er){}renderAll()});
+$('#bigBtn').onclick=()=>{const on=document.documentElement.classList.toggle('big');$('#bigBtn').setAttribute('aria-pressed',on)};
+function renderAll(){applyLang();renderRegions();drawMap();renderPicker();$('#mapH').textContent=S.view?t('pickIn')(t('regions')[S.view],S.active==='from'?t('from'):t('to')):(S.from&&S.to&&S.from!==S.to?t('ready'):S.active==='from'||!S.from?t('askFromR'):t('askToR'));$('#hintTxt').textContent=S.view?t('hintReg'):t('hintAll');renderSlots();renderSugg();renderDate();renderPax();renderSteps();renderLines();if(S.res)renderRes();else $('#res').innerHTML=''}
+
+/* ---------- AI helper ---------- */
+const msgs=[];let busy=false,sampleP=null;
+const getSample=()=>sampleP||(sampleP=(window.claude&&window.claude.use?window.claude.use('sample'):Promise.resolve(null)).catch(()=>null));
+function bubble(cls,text){const d=document.createElement('div');d.className='m '+cls;d.textContent=text;$('#msgs').appendChild(d);$('#msgs').scrollTop=1e9;return d}
+function renderQs(){$('#qs').innerHTML=t('qs').map(q=>`<button>${esc(q)}</button>`).join('')}
+$('#qs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)ask(b.textContent)});
+$('#fab').onclick=()=>{$('#chat').classList.add('open');if(!$('#msgs').children.length)bubble('a',t('hello'));$('#ci').focus();detectMode()};
+$('#closeChat').onclick=()=>$('#chat').classList.remove('open');
+$('#cf').addEventListener('submit',e=>{e.preventDefault();const v=$('#ci').value.trim();if(v){$('#ci').value='';ask(v)}});
+const formState=()=>`from=${S.from?byId[S.from].zh+'/'+byId[S.from].en:'none'}, to=${S.to?byId[S.to].zh+'/'+byId[S.to].en:'none'}, date=${S.date}, leave after=${S.time<0?'any':S.time+':00'}, train group=${S.cls}, adults=${S.pax.adult}, children=${S.pax.child}, seniors=${S.pax.senior}`;
+const optSum=(o,i)=>({index:i,depart:hm(o.dep),arrive:hm(o.arr),minutes:o.arr-o.dep,total_NTD:paxFare(optFare(o)),legs:o.legs.map(l=>({train:l.tr.no,type:CN.en[l.tr.c],from:byId[l.from].en,to:byId[l.to].en,dep:hm(l.dep),arr:hm(l.arr),km:l.km}))});
+const tools=[
+ {name:'set_trip',description:'Fill the booking form. Stations by Chinese or English name. Only pass fields the user mentioned.',inputSchema:{type:'object',properties:{from:{type:'string'},to:{type:'string'},date:{type:'string',description:'YYYY-MM-DD'},leave_after_hour:{type:'integer',description:'4-23, or -1 for any'},train_group:{type:'string',enum:['all','tse','cg','local']},adult:{type:'integer'},child:{type:'integer'},senior:{type:'integer'}}},
+  execute:i=>{const miss=[];for(const k of ['from','to'])if(i[k]){const s=findSt(i[k]);if(s)S[k]=s.id;else miss.push(i[k])}
+   if(i.date&&/^\d{4}-\d\d-\d\d$/.test(i.date))S.date=i.date;if(Number.isInteger(i.leave_after_hour))S.time=Math.max(-1,Math.min(23,i.leave_after_hour));if(['all','tse','cg','local'].includes(i.train_group))S.cls=i.train_group;
+   for(const k of ['adult','child','senior'])if(Number.isInteger(i[k]))S.pax[k]=Math.max(0,Math.min(9,i[k]));S.res=null;S.hl=S.from&&S.to?sp(S.from,S.to)?.path:null;renderAll();bubble('tool',t('setTrip'));return {form:formState(),unknown_stations:miss}}},
+ {name:'search_trains',description:'Search the real timetable for the current form and show results on the page (direct trains plus faster one-transfer trips). Returns the first options.',inputSchema:{type:'object',properties:{}},
+  execute:()=>{const l=search();bubble('tool',t('searched'));if(!S.res)throw new Error('Stations missing or identical');return {count:l.length,options:l.slice(0,10).map(optSum)}}},
+ {name:'train_stops',description:'List every stop of a train number on the chosen date, with times.',inputSchema:{type:'object',properties:{train:{type:'string'}},required:['train']},
+  execute:i=>{const ids=TT.days[dkey(S.date)]||[];const x=ids.map(trainOf).find(z=>z.no===String(i.train));if(!x)throw new Error('No such train on '+S.date);
+   const n=x.st.length/4;openStops({tr:x,a:0,b:n-1});return {train:x.no,type:CN.en[x.c],note:x.note,stops:Array.from({length:n},(_,k)=>`${ST[x.st[k*4]].zh}/${ST[x.st[k*4]].en} ${hm(x.st[k*4+1])}`)}}},
+ {name:'open_payment',description:'Open the payment screen for an option index from search_trains. The user confirms payment themselves.',inputSchema:{type:'object',properties:{index:{type:'integer'}},required:['index']},
+  execute:i=>{if(!S.res||!S.res[i.index])throw new Error('Search first');openPay(i.index);return {ok:true}}}
+];
+/* ---------- helper brain: Claude (in Claude) → Claude API key → built-in rules ---------- */
+const MODEL='claude-haiku-5-5';
+let KEY='';try{KEY=localStorage.getItem('rail-claude-key')||''}catch(e){}
+const LH={
+zh:{need:'請告訴我出發站和抵達站，例如「明天早上台北到花蓮，兩個大人」。',needTo:f=>`從${f}出發，要去哪一站呢？`,none:(f,o)=>`${f}到${o}在這個時段沒有車，換個時間試試看？`,head:(f,o,d,n)=>`${f} → ${o}（${d}）找到 ${n} 個選項，推薦：`,line:x=>`・${x.dep} 出發、${x.arr} 抵達，${x.type} ${x.no}${x.via?`（在${x.via}轉車）`:''}，共 NT$${x.p}`,tail:'在結果裡按「選這班」就能付款。',stops:(no,ty,l)=>`${ty} ${no} 停靠：${l}。完整時刻已經在畫面上打開了。`,noTrain:no=>`這天的時刻表裡找不到 ${no} 次車。`,child:'6–11 歲買孩童票（半價）；未滿 6 歲不佔位免費。65 歲以上與身障者可買敬老／愛心票（半價），記得帶證件。',pay:'可以用信用卡、行動支付、悠遊卡／一卡通，或到超商付款取票。（本網頁是模擬付款）',refund:'退票或改票請洽車站櫃台或台鐵官網，這個示範網頁沒有退票功能。',idk:'我聽不太懂耶，可以試試：「明天台北到花蓮 2 大 1 小」、「408 次停哪些站」、「小孩要買票嗎」。'},
+en:{need:'Tell me where you start and where you go, e.g. "Taipei to Hualien tomorrow morning, 2 adults".',needTo:f=>`From ${f} — where to?`,none:(f,o)=>`No trains from ${f} to ${o} in that window. Try another time?`,head:(f,o,d,n)=>`${f} → ${o} (${d}): ${n} options. My picks:`,line:x=>`• ${x.dep} → ${x.arr}, ${x.type} ${x.no}${x.via?` (change at ${x.via})`:''}, NT$${x.p}`,tail:'Tap "Choose" in the list to pay.',stops:(no,ty,l)=>`${ty} ${no} stops at: ${l}. The full timetable is open on screen.`,noTrain:no=>`Train ${no} isn't in that day's timetable.`,child:'Children 6–11 pay half fare; under 6 ride free without a seat. Seniors 65+ and people with disabilities pay half (bring ID).',pay:'Credit card, mobile pay, EasyCard/iPASS, or pay at a convenience store. (Payment on this page is simulated.)',refund:'For refunds or changes, ask station staff or see the TRA website. This demo has no refunds.',idk:'Sorry, I didn\'t get that. Try "Taipei to Hualien tomorrow, 2 adults 1 child", "Where does train 408 stop?" or "Do kids need tickets?"'},
+ja:{need:'出発駅と到着駅を教えてください。例：「明日の朝 台北から花蓮 大人2名」',needTo:f=>`${f}から、どこへ行きますか？`,none:(f,o)=>`${f}→${o}のこの時間帯に列車はありません。時間を変えてみてください。`,head:(f,o,d,n)=>`${f}→${o}（${d}）${n} 件見つかりました。おすすめ：`,line:x=>`・${x.dep}発 ${x.arr}着　${x.type} ${x.no}${x.via?`（${x.via}で乗換）`:''}　NT$${x.p}`,tail:'一覧の「この列車」から支払えます。',stops:(no,ty,l)=>`${ty} ${no} の停車駅：${l}。詳しい時刻は画面に表示しました。`,noTrain:no=>`この日の時刻表に ${no} 列車はありません。`,child:'6〜11歳は子ども運賃（半額）、6歳未満は座席を使わなければ無料。65歳以上・障がい者は半額（証明書が必要）。',pay:'クレジットカード、モバイル決済、悠遊カード／iPASS、コンビニ払いが使えます（このページは模擬決済）。',refund:'払い戻し・変更は駅窓口か台鉄公式サイトへ。このデモでは払い戻しはできません。',idk:'すみません、よく分かりませんでした。「明日 台北→花蓮 大人2 子ども1」「408列車の停車駅」などと聞いてください。'},
+ko:{need:'출발역과 도착역을 알려 주세요. 예: "내일 아침 타이베이에서 화롄, 어른 2명"',needTo:f=>`${f}에서 어디로 가세요?`,none:(f,o)=>`${f}→${o} 이 시간대에는 열차가 없어요. 다른 시간을 골라 보세요.`,head:(f,o,d,n)=>`${f}→${o} (${d}) ${n}개를 찾았어요. 추천:`,line:x=>`• ${x.dep} 출발 ${x.arr} 도착, ${x.type} ${x.no}${x.via?` (${x.via}에서 환승)`:''}, NT$${x.p}`,tail:'목록에서 "선택"을 누르면 결제할 수 있어요.',stops:(no,ty,l)=>`${ty} ${no} 정차역: ${l}. 자세한 시간은 화면에 열어 두었어요.`,noTrain:no=>`그날 시간표에 ${no} 열차가 없어요.`,child:'6–11세는 어린이 요금(반값), 6세 미만은 좌석을 쓰지 않으면 무료. 65세 이상·장애인은 반값(신분증 필요).',pay:'신용카드, 모바일 결제, 이지카드/iPASS, 편의점 결제가 가능해요. (이 페이지는 모의 결제)',refund:'환불·변경은 역 창구나 대만철도 공식 사이트에 문의하세요. 이 데모에는 환불 기능이 없어요.',idk:'잘 이해하지 못했어요. "내일 타이베이→화롄 어른2 어린이1", "408 열차 정차역" 처럼 물어보세요.'}};
+const NUMW={'一':1,'兩':2,'二':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9,'한':1,'두':2,'세':3,'네':4};
+const numOf=v=>v==null?null:(+v||NUMW[v]||null);
+function stationHits(text){const tx=norm(text);const cands=[];
+ for(const s of ST){if(s.ns)continue;for(const v of [s.zh,s.ja,s.ko,s.en]){const n=norm(v);if(n.length<2)continue;cands.push([n,s.id])}}
+ cands.sort((a,b)=>b[0].length-a[0].length);const used=new Array(tx.length).fill(false),hits=[];
+ for(const [n,id] of cands){let i=tx.indexOf(n);while(i>=0){const free=!used.slice(i,i+n.length).some(Boolean);
+   const after=tx.slice(i+n.length,i+n.length+1);if(free&&!(n==='十分'&&/[鐘钟]/.test(after))){for(let k=i;k<i+n.length;k++)used[k]=true;if(!hits.some(h=>h.id===id))hits.push({id,i,pre:tx.slice(Math.max(0,i-3),i)})}
+   i=tx.indexOf(n,i+1)}}
+ return hits.sort((a,b)=>a.i-b.i)}
+function localHelper(text){const dl=/[\u3040-\u30ff]/.test(text)?'ja':/[\uac00-\ud7af]/.test(text)?'ko':/^[\x00-\x7F\u2018-\u201d]+$/.test(text)?'en':/[\u4e00-\u9fff]/.test(text)?'zh':S.lang;
+ if(dl!==S.lang){S.lang=dl;try{localStorage.setItem('rail-lang',dl)}catch(e){}renderAll()}
+ const L=LH[S.lang],lo=text.toLowerCase();
+ // train stops
+ const tm=text.match(/(\d{1,4})\s*(?:次|號|号|列車|列车|번|열차)/)||lo.match(/train\s*(?:no\.?\s*)?(\d{1,4})/);
+ if(tm){const no=tm[1];const ids=TT.days[dkey(S.date)]||[];const x=ids.map(trainOf).find(z=>z.no===no);if(!x)return L.noTrain(no);
+  const n=x.st.length/4;openStops({tr:x,a:0,b:n-1});return L.stops(no,cname(x.c),Array.from({length:n},(_,k)=>nm(ST[x.st[k*4]])).join('、'))}
+ const hits=stationHits(text);
+ const faq=!hits.length&&(/小孩|兒童|孩童|小朋友|兒子|女兒|child|kid|子ども|子供|어린이|아이/.test(lo)?L.child:/付款|付錢|支付|pay|支払|결제/.test(lo)?L.pay:/退票|改票|refund|払い戻し|환불/.test(lo)?L.refund:null);
+ if(faq)return faq;
+ // stations
+ const toW=/[到去往至→]|to$|まで|へ|에$|으로$|로$/;
+ if(hits.length>=2){S.from=hits[0].id;S.to=hits[1].id}
+ else if(hits.length===1){const h=hits[0];if(toW.test(h.pre)||/怎麼去|怎么去|how.*get|行き方|가는/.test(lo)||(S.from&&S.from!==h.id&&!/從|从|from|から|에서/.test(h.pre)))S.to=h.id;else S.from=h.id}
+ // date
+ if(/後天|后天|day after|明後日|모레/.test(lo))S.date=addDays(2);else if(/明天|tomorrow|明日|내일/.test(lo))S.date=addDays(1);else if(/今天|today|今日|오늘/.test(lo))S.date=addDays(0);
+ const md=text.match(/(\d{1,2})\s*[\/月]\s*(\d{1,2})/);if(md){const y=+md[1]<6?2027:2026;S.date=`${y}-${pad(+md[1])}-${pad(+md[2])}`}
+ // time
+ const hh=text.match(/(\d{1,2})\s*(?:點|点|時|시)/)||lo.match(/(\d{1,2})\s*(am|pm)/);
+ if(hh){let h=+hh[1];if(hh[2]==='pm'&&h<12)h+=12;if(/下午|晚上|午後|오후|저녁/.test(lo)&&h<12)h+=12;S.time=Math.max(4,Math.min(23,h))}
+ else if(/早上|上午|清晨|morning|朝|아침|오전/.test(lo))S.time=6;else if(/中午|noon|昼|점심/.test(lo))S.time=11;else if(/下午|afternoon|午後|오후/.test(lo))S.time=13;else if(/晚上|evening|night|夜|夕方|저녁/.test(lo))S.time=17;
+ // passengers
+ const grab=(re1,re2)=>{const a=text.match(re1)||text.match(re2);return a?numOf(a[1]):null};
+ const ad=grab(/(\d|[一兩二三四五六七八九])\s*(?:個|个|位|名)?\s*(?:大人|成人|全票|大(?=[\s,，、和跟及與+]|\d|[一兩二三四五六七八九]|$))/,/(?:大人|成人|어른|성인)\s*(\d|[한두세네])/)??(lo.match(/(\d)\s*adults?/)||[])[1];
+ const ch=grab(/(\d|[一兩二三四五六七八九])\s*(?:個|个|位|名)?\s*(?:小孩|兒童|孩童|小朋友|子ども|子供|小(?=[\s,，、。和跟及與+]|$))/,/(?:小孩|兒童|孩童|子ども|子供|어린이|아이)\s*(\d|[한두세네])/)??(lo.match(/(\d)\s*(?:child|children|kids?)/)||[])[1];
+ const se=grab(/(\d|[一兩二三四五六七八九])\s*(?:個|个|位|名)?\s*(?:老人|長輩|敬老|シニア)/,/(?:老人|敬老|경로|노인|シニア)\s*(\d|[한두세네])/)??(lo.match(/(\d)\s*seniors?/)||[])[1];
+ if(ad!=null||ch!=null||se!=null){S.pax={adult:+(ad??0),child:+(ch??0),senior:+(se??0)};if(!S.pax.adult&&!S.pax.child&&!S.pax.senior)S.pax.adult=1}
+ S.res=null;S.hl=S.from&&S.to?sp(S.from,S.to)?.path:null;renderAll();
+ if(!hits.length&&ad==null&&ch==null&&se==null&&!md)return L.idk;
+ bubble('tool',t('setTrip'));
+ if(!S.from&&!S.to)return L.need;if(!S.to)return L.needTo(nm(byId[S.from]));if(!S.from)return L.need;
+ const res=search();bubble('tool',t('searched'));
+ if(!res.length)return L.none(nm(byId[S.from]),nm(byId[S.to]));
+ const fast=/最快|fastest|最速|가장 빠른|빠른/.test(lo);
+ let pick=fast?[...res].sort((a,b)=>(a.arr-a.dep)-(b.arr-b.dep)).slice(0,2):res.slice(0,2);
+ const fmt=o=>({dep:hm(o.dep),arr:hm(o.arr),type:cname(o.legs[0].tr.c),no:o.legs.map(l=>l.tr.no).join('+'),via:o.legs.length>1?nm(byId[o.legs[1].from]):'',p:paxFare(optFare(o)).toLocaleString()});
+ return [L.head(nm(byId[S.from]),nm(byId[S.to]),S.date,res.length),...pick.map(o=>L.line(fmt(o))),L.tail].join('\n')}
+const apiTools=()=>tools.map(x=>({name:x.name,description:x.description,input_schema:x.inputSchema}));
+async function viaApi(sys,out){const messages=[{role:'user',content:'(Conversation starts.)'},{role:'assistant',content:t('hello')},...msgs.map(m=>({role:m.role,content:m.content}))];let text='';
+ for(let i=0;i<6;i++){const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':KEY,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:MODEL,max_tokens:900,system:sys,tools:apiTools(),messages})});
+  if(!r.ok){const e=new Error(await r.text());e.status=r.status;throw e}
+  const d=await r.json();messages.push({role:'assistant',content:d.content});
+  const tx=d.content.filter(c=>c.type==='text').map(c=>c.text).join('').trim();if(tx){text=tx;out.textContent=tx;$('#msgs').scrollTop=1e9}
+  const uses=d.content.filter(c=>c.type==='tool_use');if(d.stop_reason!=='tool_use'||!uses.length)return text;
+  const results=[];for(const u of uses){const tool=tools.find(x=>x.name===u.name);try{const v=await tool.execute(u.input||{});results.push({type:'tool_result',tool_use_id:u.id,content:JSON.stringify(v)})}catch(e){results.push({type:'tool_result',tool_use_id:u.id,content:String(e&&e.message||e),is_error:true})}}
+  messages.push({role:'user',content:results})}
+ return text}
+let MODE='basic';
+async function detectMode(){const s=await getSample();MODE=s?'claude':KEY?'api':'basic';$('#modeTag').textContent=t(MODE==='basic'?'modeBasic':'modeAI');$('#gear').style.display=MODE==='claude'?'none':''}
+async function ask(text){if(busy)return;$('#chat').classList.add('open');bubble('u',text);msgs.push({role:'user',content:text});
+ await detectMode();
+ if(MODE==='basic'){if(!TT){bubble('a',t('loading'));return}const a=localHelper(text);bubble('a',a);msgs.push({role:'assistant',content:a});return}
+ busy=true;const out=bubble('a','…');
+ const sys=`You are the cheerful ticket helper on a Taiwan Railway (TRA) web ticketing prototype, a friendlier alternative to station kiosks. Users include children, elderly people and foreign visitors: short, simple, warm sentences (under 90 words), no markdown. Reply in ${LN[S.lang]} unless the user writes in another language; then use theirs.
+Today is ${addDays(0)}. The page holds the REAL TRA timetable for ${DAYS[0]}–${DAYS[DAYS.length-1]} and all ${ST.length} stations on ${LINES.length} lines (${LINES.map(l=>l.n[1]).join(', ')}). Current form: ${formState()}.
+When a user describes a trip, call set_trip then search_trains, then suggest one or two good options (soonest or fastest) with train number, times and total price. For "where does train X stop", call train_stops. If they choose an option, call open_payment and tell them to pick a payment method and confirm.
+Facts: Tze-Chiang (incl. Taroko, Puyuma, EMU3000) is fastest, then Chu-Kuang, then Local. Taroko and Puyuma sell no standing tickets. Child 6-11 half fare; under 6 free without own seat; seniors 65+ and people with disabilities half fare (bring ID). Fares here are estimated from TRA per-km rates. Payment on this page is simulated. Tourist tips: Shifen and Pingxi are on the Pingxi Line, change at Ruifang; Jiji Line from Ershui; Neiwan Line from Hsinchu. For refunds, changes, lost items or anything outside this page, suggest station staff or the official TRA website. Never invent facts.`;
+ try{let r;
+  if(MODE==='claude'){const sample=await getSample();r=(await sample([{role:'user',content:sys+'\n\n(Conversation starts.)'},{role:'assistant',content:t('hello')},...msgs],{tools,cache:false,modelTier:'quick',onText:({text})=>{out.textContent=text||'…';$('#msgs').scrollTop=1e9}})).text}
+  else r=await viaApi(sys,out);
+  out.textContent=r||out.textContent;msgs.push({role:'assistant',content:r||'…'})}
+ catch(e){msgs.pop();
+  if(MODE==='api'&&(e.status===401||e.status===403)){out.textContent=t('keyBad')}
+  else if(MODE==='api'){const a=localHelper(text);out.textContent=t('fellBack')+'\n'+a;msgs.push({role:'user',content:text},{role:'assistant',content:a})}
+  else out.textContent=e&&e.code==='not_granted'?t('aiOff'):t('aiErr')}
+ finally{busy=false}}
+function renderKeyBox(){const b=$('#aiset');b.innerHTML=`<p style="margin:0 0 8px"><b>${esc(t('keyTitle'))}</b></p><p style="margin:0 0 10px;font-size:14px">${esc(t('keyHelp'))}</p>
+ <input id="keyIn" type="password" autocomplete="off" placeholder="sk-ant-..." value="${KEY?'••••••••••••':''}" style="width:100%;min-height:46px;border:2px solid var(--line);border-radius:12px;padding:0 12px;font-size:16px;background:var(--bg)">
+ <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button id="keySave" style="min-height:44px;padding:0 16px;border:0;border-radius:12px;background:var(--sea);color:#fff;font-weight:900">${esc(t('keySave'))}</button><button id="keyDel" style="min-height:44px;padding:0 16px;border:2px solid var(--line);border-radius:12px;background:var(--card);font-weight:700">${esc(t('keyDel'))}</button></div>
+ <p style="margin:10px 0 0;font-size:13px;color:var(--mute)">${esc(t('keyNote'))} <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener" style="color:inherit">console.anthropic.com</a></p>`}
+$('#gear').onclick=()=>{const b=$('#aiset');b.hidden=!b.hidden;if(!b.hidden){renderKeyBox();$('#keyIn').focus()}};
+$('#aiset').addEventListener('click',e=>{if(e.target.id==='keySave'){const v=$('#keyIn').value.trim();if(v&&!v.startsWith('•')){KEY=v;try{localStorage.setItem('rail-claude-key',v)}catch(er){}}$('#aiset').hidden=true;detectMode();bubble('tool',KEY?t('modeAI'):t('modeBasic'))}
+ if(e.target.id==='keyDel'){KEY='';try{localStorage.removeItem('rail-claude-key')}catch(er){}$('#aiset').hidden=true;detectMode();bubble('tool',t('modeBasic'))}});
+
+
+/* ---------- load data ---------- */
+renderAll();
+fetch('photos.json').then(r=>r.json()).then(p=>{PH=p;if(ST.length)renderAll()}).catch(()=>{});
+fetch('base.json').then(r=>r.json()).then(b=>{
+ ST=b.stations.map(a=>({cty:a[9],id:a[0],zh:a[1],en:a[2].replace(/_.*$/,''),ja:a[3],ko:a[4],lat:a[5],lon:a[6],r:a[7],cl:a[8]}));byId=Object.fromEntries(ST.map(s=>[s.id,s]));
+ for(const [a,c,w] of b.edges){const x=ST[a].id,y=ST[c].id;(ADJ[x]=ADJ[x]||[]).push([y,w]);(ADJ[y]=ADJ[y]||[]).push([x,w])}
+ LINES=b.lines;COAST=b.coast;STL={};for(const l of LINES)for(const id of l.s)(STL[id]=STL[id]||new Set()).add(l.k);if(!S.from)S.from='1000';S.active='to';S.vb=fitVB(REG[0]);renderAll();
+ return fetch('tt.json')}).then(async r=>{
+  const total=+r.headers.get('Content-Length')||0,rd=r.body?.getReader();
+  if(!rd){TT=await r.json()}else{let got=0,parts=[];for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;$('#findTxt').textContent=`${t('loading')} ${Math.round(got/1024)} KB`}
+   const all=new Uint8Array(got);let o=0;for(const p of parts){all.set(p,o);o+=p.length}TT=JSON.parse(new TextDecoder().decode(all))}
+  DAYS=Object.keys(TT.days).sort();
+  const used=new Set();for(const tr of TT.trains)for(let k=0;k<tr[2].length;k+=4)used.add(tr[2][k]);ST.forEach((s,i)=>{s.ns=!used.has(i)});
+  const k0=dkey(S.date);if(!TT.days[k0])S.date=DAYS[0].replace(/(\d{4})(\d\d)(\d\d)/,'$1-$2-$3');
+  $('#find').disabled=false;renderAll()})
+ .catch(e=>{$('#findTxt').textContent='⚠ '+(e&&e.message||'load error')});
+}
+</script>
+</body>
+</html>
