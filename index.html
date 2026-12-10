@@ -356,6 +356,7 @@ const svg=$('#map');
 const kpx=()=>S.vb[2]/Math.max(200,svg.clientWidth);
 function drawMap(){
  if(!ST.length)return;
+ if(!S.vb.every(isFinite)||S.vb[2]<=0||S.vb[3]<=0)S.vb=fitVB(REG[S.view||0]);
  const vb=S.vb;svg.setAttribute('viewBox',vb.join(' '));const k=kpx();
  const pts=COAST.map(([lo,la])=>P(la,lo).map(v=>v.toFixed(1)).join(',')).join(' ');
  const lines=LINES.map((l,i)=>`<polyline opacity="${S.view===0?.45:1}" points="${l.s.map(id=>P(byId[id].lat,byId[id].lon).join(',')).join(' ')}" fill="none" stroke="#14213d" stroke-opacity=".55" stroke-width="${(i<9?2.6:1.8)*k}" stroke-linejoin="round" stroke-linecap="round"/>`).join('');
@@ -376,7 +377,7 @@ let anim;function animVB(b,reg){if(reg!==undefined){S.region=reg;renderRegions()
  const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
  const step=now=>{const q=reduce?1:Math.min(1,(now-t0)/380),e=1-(1-q)**3;S.vb=a.map((v,j)=>v+(b[j]-v)*e);drawMap();if(q<1)anim=requestAnimationFrame(step)};anim=requestAnimationFrame(step)}
 function fitVB(b){const w=svg.clientWidth||400,h=svg.clientHeight||600,ar=h/w;let [x,y,bw,bh]=b;if(bh/bw>ar){const nw=bh/ar;x-=(nw-bw)/2;bw=nw}else{const nh=bw*ar;y-=(nh-bh)/2;bh=nh}return [x,y,bw,bh]}
-function zoomBy(f,cx,cy){const [x,y,w,h]=S.vb;const nw=Math.min(400,Math.max(6,w*f)),nh=nw*h/w;if(cx===undefined){cx=x+w/2;cy=y+h/2}S.vb=[cx-(cx-x)*nw/w,cy-(cy-y)*nh/h,nw,nh];drawMap()}
+function zoomBy(f,cx,cy){if(!isFinite(f)||f<=0)return;const [x,y,w,h]=S.vb;if(cx!==undefined&&!(isFinite(cx)&&isFinite(cy)))cx=undefined;const nw=Math.min(400,Math.max(6,w*f)),nh=nw*h/w;if(cx===undefined){cx=x+w/2;cy=y+h/2}S.vb=[cx-(cx-x)*nw/w,cy-(cy-y)*nh/h,nw,nh];drawMap()}
 const toVB=(ex,ey)=>{const r=svg.getBoundingClientRect();return [S.vb[0]+(ex-r.left)/r.width*S.vb[2],S.vb[1]+(ey-r.top)/r.height*S.vb[3]]};
 function renderRegions(){$('#regions').innerHTML=t('regions').map((r,i)=>`<button data-r="${i}" aria-pressed="${S.view===i}">${RC[i]?`<i style="background:${RC[i]}"></i>`:''}${esc(r)}</button>`).join('')}
 $('#regions').addEventListener('click',e=>{const b=e.target.closest('button');if(b){+b.dataset.r?openRegion(+b.dataset.r):backAll()}});
@@ -816,7 +817,7 @@ fetch('photos.json').then(r=>r.json()).then(p=>{PH=p;if(ST.length)renderAll()}).
 fetch('base.json').then(r=>r.json()).then(b=>{
  ST=b.stations.map(a=>({cty:a[9],id:a[0],zh:a[1],en:a[2].replace(/_.*$/,''),ja:a[3],ko:a[4],lat:a[5],lon:a[6],r:a[7],cl:a[8]}));byId=Object.fromEntries(ST.map(s=>[s.id,s]));
  for(const [a,c,w] of b.edges){const x=ST[a].id,y=ST[c].id;(ADJ[x]=ADJ[x]||[]).push([y,w]);(ADJ[y]=ADJ[y]||[]).push([x,w])}
- LINES=b.lines;COAST=b.coast;STL={};for(const l of LINES)for(const id of l.s)(STL[id]=STL[id]||new Set()).add(l.k);if(!S.from)S.from='1000';S.active='to';S.vb=fitVB(REG[0]);renderAll();
+ LINES=b.lines;COAST=b.coast;STL={};for(const l of LINES)for(const id of l.s)(STL[id]=STL[id]||new Set()).add(l.k);S.active=S.from?'to':'from';S.vb=fitVB(REG[0]);renderAll();
  return fetch('tt.json')}).then(async r=>{
   const total=+r.headers.get('Content-Length')||0,rd=r.body?.getReader();
   if(!rd){TT=await r.json()}else{let got=0,parts=[];for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;$('#findTxt').textContent=`${t('loading')} ${Math.round(got/1024)} KB`}
