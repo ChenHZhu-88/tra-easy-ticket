@@ -525,7 +525,7 @@ function search(fromLive){
  if(liveOn){const lim=Math.max(nowMin,S.time<0?0:S.time*60);all=all.filter(o=>{const v=liveOf(o.legs[0]);if(v&&v.k==='run')return !v.passed&&o.dep+v.d>=lim-1;return o.dep>=lim});all.forEach(o=>{const v=liveOf(o.legs[0]);o.edep=o.dep+(v&&v.k==='run'?v.d:0)})}
  // drop dominated options (leave later & arrive earlier exists)
  all=all.filter(o=>o.legs.length===1||!all.some(p=>p!==o&&p.dep>=o.dep&&p.arr<=o.arr&&(p.dep>o.dep||p.arr<o.arr)));
- all.sort((x,y)=>(x.edep??x.dep)-(y.edep??y.dep)||x.arr-y.arr);
+ all.sort((x,y)=>x.dep-y.dep||x.arr-y.arr);
  const keepShown=fromLive&&S.res;S.res=all;if(!keepShown)S.shown=12;if(!keepShown){S.hl=all[0]?pathOf(all[0]):sp(S.from,S.to)?.path;drawMap()}renderRes();renderSteps();return all}
 function pathOf(o){const ids=[];for(const l of o.legs){for(let k=l.a;k<=l.b;k++){const id=ST[l.tr.st[k*4]].id;if(ids[ids.length-1]!==id)ids.push(id)}}
  // fill gaps between consecutive stops along track graph for a nicer line
@@ -537,7 +537,7 @@ function renderRes(){const r=$('#res');if(!S.res){r.innerHTML='';return}
  (list.length?list.slice(0,S.shown).map((o,i)=>{const l0=o.legs[0],f=optFare(o);
   const lv=liveOf(l0),ld=lv&&lv.k==='run'&&lv.d?lv.d:0;
   return `<div class="tr"><div>${o.legs.map((l,j)=>`<span class="badge b-${l.tr.c}">${esc(cname(l.tr.c))}</span><span class="tno num">${esc(t('trainNo'))} ${esc(l.tr.no)}</span>${j===0?liveBadge(l):''}`).join('')}</div>
-  <div class="times"><b class="num">${ld?`<s>${hm(o.dep)}</s>${hm(o.dep+ld)}`:hm(o.dep)}</b><span class="ln"></span><small>${esc(durTxt(o.arr-o.dep))}<br>${o.legs.length>1?esc(t('xfer1')):esc(t('stops')(l0.stops))}</small><span class="ln"></span><b class="num">${ld&&o.legs.length===1?`<s>${hm(o.arr)}</s>${hm(o.arr+ld)}`:hm(o.arr)}</b></div>
+  <div class="times"><b class="num">${hm(o.dep)}</b><span class="ln"></span><small>${esc(durTxt(o.arr-o.dep))}<br>${o.legs.length>1?esc(t('xfer1')):esc(t('stops')(l0.stops))}</small><span class="ln"></span><b class="num">${hm(o.arr)}</b></div>
   <div class="price"><b class="num">NT$${paxFare(f).toLocaleString()}</b><small>${np} ${esc(t('seats'))} · ${o.legs.reduce((s,l)=>s+l.km,0).toFixed(1)} ${esc(t('km'))}</small></div>${liveLine(o)}
   ${o.legs.length>1?`<div class="xfer"><span class="pill">${esc(t('xferAt')(nm(byId[o.legs[1].from]),o.legs[1].dep-o.legs[0].arr))}</span></div>`:''}
   <div class="acts">${o.legs.map((l,j)=>`<button data-v="${i}" data-l="${j}">${esc(t('viewStops'))}${o.legs.length>1?' '+esc(l.tr.no):''}</button>`).join('')}<button class="buy" data-b="${i}">${esc(t('choose'))}</button></div></div>`}).join('')
@@ -584,7 +584,7 @@ function liveBadge(l){const v=liveOf(l);if(!v)return '';
  if(v.k==='wait')return `<span class="lv wait">${esc(t('notYet'))}</span>`;if(v.k==='none')return `<span class="lv wait">${esc(t('noLive'))}</span>`;
  return `<span class="lv ${v.d?'late':'ok'}">${esc(v.d?t('late')(v.d):t('onTime'))}</span>`}
 function liveLine(o){const l=o.legs[0],v=liveOf(l);if(!v||v.k!=='run')return '';const stn=byId[v.st];
- return `<div class="livetxt">${stn?esc(t('at')(nm(stn),t(['stIn','stAt','stOut'][v.s]||'stOut'))):''}${v.d?' · '+esc(t('expDep')(hm(l.dep+v.d))):''}</div>`}
+ return `<div class="livetxt">${stn?esc(t('at')(nm(stn),t(['stIn','stAt','stOut'][v.s]||'stOut'))):''}</div>`}
 function liveBar(){if(!isTodaySel())return '';const st=LIVE.state;
  let h=`<div class="livebar ${st}">`;
  if(st==='ok'){const d=new Date(LIVE.at);h+=`<span class="dot"></span><b>${esc(t('liveTitle'))}</b><span class="mut">${esc(t('liveUpd')(pad(d.getHours())+':'+pad(d.getMinutes())))}</span><button data-live="r">${esc(t('liveRefresh'))}</button>`}
